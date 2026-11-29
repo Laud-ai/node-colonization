@@ -10,13 +10,14 @@ if (arg !== "--manifest") {
     stdio: "inherit", env: { ...process.env, SNAPSHOT: "1" },
   });
 }
-const cmp = (a, b) => a.split(".").map(Number).reduce((r, x, i) => r || x - b.split(".").map(Number)[i], 0);
+const parts = (v) => { const p = v.split(".").map(Number); while (p.length < 4) p.push(0); return p; };
+const cmp = (a, b) => parts(a).reduce((r, x, i) => r || x - parts(b)[i], 0);
 const prev = fs.existsSync("public/versions/manifest.json")
   ? Object.fromEntries(JSON.parse(fs.readFileSync("public/versions/manifest.json", "utf8")).versions.map((x) => [x.version, x.date]))
   : {};
 const out = [];
 for (const f of fs.readdirSync(".")) {
-  const m = f.match(/^NOTES-(\d+\.\d+\.\d+)\.md$/);
+  const m = f.match(/^NOTES-(\d+\.\d+\.\d+(?:\.\d+)?)\.md$/);
   if (!m) continue;
   const v = m[1];
   const title = fs.readFileSync(f, "utf8").split("\n")[0].replace(/^#\s*/, "").replace(/^[\d.]+\s*[—-]\s*/, "");

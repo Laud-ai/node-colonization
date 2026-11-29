@@ -646,13 +646,36 @@ let clusterView: ClusterView | null = null;
 function renderHistoryViews(snap: UiSnapshot): void {
   setAvailable("lineage", snap.lineageView);
   setAvailable("cluster", snap.clusterGraph);
-  if (snap.lineageView && isOpen("lineage")) $("lineage").innerHTML = lineageHtml(snap);
+  if (snap.lineageView && isOpen("lineage")) renderLineageFit(snap);
   if (snap.clusterGraph) {
     if (!clusterView) clusterView = new ClusterView($("cluster"), (id) => { requireSession().select(id); render(); });
     if (isOpen("cluster")) clusterView.update(snap);
     else clusterView.stop();
   }
 }
+// 0.24.0.1: fit lineage lanes to the window body and reflow when the window / viewport is resized.
+let lastLineageSnap: UiSnapshot | null = null;
+let lastLineageW = -1;
+function renderLineageFit(snap: UiSnapshot): void {
+  lastLineageSnap = snap;
+  const el = $("lineage");
+  const w = el.clientWidth || (el.parentElement?.clientWidth ?? 0);
+  lastLineageW = w;
+  el.innerHTML = lineageHtml(snap, w > 0 ? w : undefined);
+}
+let lineageResizeTimer: number | null = null;
+function reflowLineage(): void {
+  if (lineageResizeTimer !== null) window.clearTimeout(lineageResizeTimer);
+  lineageResizeTimer = window.setTimeout(() => {
+    lineageResizeTimer = null;
+    const el = $("lineage");
+    const w = el.clientWidth;
+    if (!lastLineageSnap || !lastLineageSnap.lineageView || !isOpen("lineage") || w <= 0 || Math.abs(w - lastLineageW) < 8) return;
+    renderLineageFit(lastLineageSnap);
+  }, 120);
+}
+window.addEventListener("resize", reflowLineage);
+if (typeof ResizeObserver !== "undefined") new ResizeObserver(reflowLineage).observe($("lineage"));
 $("lineage").addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
   const kind = t.closest("[data-lineage-kind]")?.getAttribute("data-lineage-kind");

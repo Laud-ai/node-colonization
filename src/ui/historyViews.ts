@@ -13,7 +13,21 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 // ---------- Lineage ----------
 export interface LineageUi { kind: LineageKind; scope: "all" | "colony"; pop: string | null }
 export const lineageUi: LineageUi = { kind: "ideology", scope: "all", pop: null };
-const COL_W = 176, ROW_H = 74, NODE_W = 158, PAD_X = 46, PAD_Y = 14, SHOW = 3;
+const COL_W = 176, ROW_H = 74, NODE_W = 158, PAD_X = 52, PAD_Y = 14, SHOW = 3;
+/** 0.24.0.1: narrowest lane before the tree scrolls sideways instead of shrinking further. */
+const MIN_COL_W = 124;
+const MIN_SCALE = 0.6;
+/** Lane width that fits `avail` px (window body) — boxes shrink, tags wrap to 2 lines, then the canvas scrolls. */
+export function fitLane(avail: number | undefined, lanes: number): { colW: number; nodeW: number } {
+  if (!avail || avail <= 0) return { colW: COL_W, nodeW: NODE_W };
+  const colW = Math.max(MIN_COL_W, Math.min(COL_W, Math.floor((avail - PAD_X - 6) / Math.max(1, lanes))));
+  return { colW, nodeW: colW - (COL_W - NODE_W) };
+}
+/** Gap label: "T13" for one omitted turn, "T2–T9" for a range. */
+export function gapLabel(afterTurn: number, untilTurn: number): string {
+  const a = Math.ceil(afterTurn) + 1, b = Math.floor(untilTurn) - 1;
+  return a >= b ? `T${a}` : `T${a}–T${b}`;
+}
 
 const siteHtml = (s: LineageSite, live: Set<string>, own = false) => {
   if (own) return `<span class="lin-own">T${s.turn} ${esc(s.how)}</span>`;
@@ -23,7 +37,7 @@ const siteHtml = (s: LineageSite, live: Set<string>, own = false) => {
     : `<span class="lin-col gone" title="${esc(s.how)} · no longer on the map">${label}</span>`;
 };
 
-export function lineageHtml(snap: UiSnapshot): string {
+export function lineageHtml(snap: UiSnapshot, availW?: number): string {
   if (!snap.eventLog) return `<div class="tags" data-lineage-empty>Lineage needs the event log (Rules → History → Event log).</div>`;
   const sel = snap.selected;
   const colonyId = lineageUi.scope === "colony" && sel ? sel.id : null;
@@ -51,7 +65,7 @@ export function lineageHtml(snap: UiSnapshot): string {
   const tl = (colonyId && L.timeline && L.timeline.length)
     ? `<div class="lin-tl" data-lineage-timeline="1">${L.timeline.map((b) => beatHtml(b)).join("")}</div>`
     : "";
-  return `${tabs}${legend}${path}${tl}${pop}${treeHtml(L, live, !!colonyId)}`;
+  return `${tabs}${legend}${path}${tl}${pop}${treeHtml(L, live, !!colonyId, availW)}`;
 }
 
 function beatHtml(b: LineageBeat): string {
@@ -59,8 +73,9 @@ function beatHtml(b: LineageBeat): string {
   return `<div class="lin-tl-item"><div class="lin-tl-turn">T${b.turn} <span class="lin-tl-kind">${esc(b.kind)}</span> ${esc(b.how)}</div><div>${change}</div></div>`;
 }
 
-function treeHtml(L: Lineage, live: Set<string>, own: boolean): string {
+function treeHtml(L: Lineage, live: Set<string>, own: boolean, availW?: number): string {
   const lanes = Math.max(1, ...L.nodes.map((n) => n.lane + 1));
+  const { colW: COL_W, nodeW: NODE_W } = fitLane(availW, lanes);
   const maxY = Math.max(0, ...L.nodes.map((n) => n.y), ...(L.gaps ?? []).map((g) => g.y));
   const W = PAD_X + lanes * COL_W, H = PAD_Y * 2 + (maxY + 1) * ROW_H;
   const pos = new Map(L.nodes.map((n) => [n.tag, { x: PAD_X + n.lane * COL_W, y: PAD_Y + n.y * ROW_H }]));
@@ -83,22 +98,26 @@ function treeHtml(L: Lineage, live: Set<string>, own: boolean): string {
     .filter((x, i, a) => a.findIndex((y) => y.t === x.t) === i)
     .map((x) => `<div class="lin-turn" style="top:${PAD_Y + x.y * ROW_H + 4}px">T${x.t}</div>`)
     .join("");
-  const gapHtml = (L.gaps ?? []).map((g) => `<div class="lin-gap lin-turn" style="top:${PAD_Y + g.y * ROW_H + 4}px">T${Math.ceil(g.afterTurn) + 1}–T${Math.floor(g.untilTurn) - 1} omitted</div>`).join("");
+  const gapHtml = (L.gaps ?? []).map((g) => { const lab = gapLabel(g.afterTurn, g.untilTurn); const top = PAD_Y + g.y * ROW_H + 4; return `<div class="lin-gap-line" style="top:${top + 6}px;width:${W}px" aria-hidden="true"></div><div class="lin-gap" data-lineage-gap style="top:${top}px" title="${lab} omitted (no changes)">⋮ ${lab}</div>`; }).join("");
   const nodes = L.nodes.map((n) => {
     const p = pos.get(n.tag)!;
     const parents = L.edges.filter((e) => e.to === n.tag && e.kind === "blend").map((e) => e.from);
     const shown = own ? n.sites.map((s) => siteHtml(s, live, true)).join(" · ") : n.sites.slice(0, SHOW).map((s) => siteHtml(s, live)).join(" ");
     const more = !own && n.sites.length > SHOW
       ? `<button type="button" class="lin-more" data-lineage-more="${esc(n.tag)}" title="${esc(n.sites.map((s) => `${s.name} T${s.turn}`).join(", "))}">+${n.sites.length - SHOW}</button>` : "";
-    return `<div class="lin-node${parents.length ? " blend" : ""}" data-lineage-node="${esc(n.tag)}" style="left:${p.x}px;top:${p.y}px;width:${NODE_W}px"
+    return `<div class="lin-node${parents.length ? " blend" : ""}" data-lineage-node="${esc(n.tag)}" style="left:${p.x}px;top:${p.y}px;width:${NODE_W}px"${NODE_W < 158 ? " data-narrow" : ""}
       title="${esc(n.tag)}${parents.length ? ` = ${esc(parents.join(" + "))}` : ""}">
       <div class="lin-tag">${more}${esc(n.tag)}</div>
       ${parents.length ? `<div class="lin-parents tags">${parents.map(esc).join(" + ")}</div>` : ""}
       <div class="lin-sites">${shown}</div></div>`;
   }).join("");
-  return `<div class="lin-canvas" data-lineage-tree data-nodes="${L.nodes.length}" data-edges="${L.edges.length}" style="width:${W}px;height:${H}px">
+  // 0.24.0.1: when even the narrowest lanes overflow the window, scale the tree down (to 0.6×) before scrolling.
+  const scale = availW && W > availW ? Math.max(MIN_SCALE, Math.floor((availW / W) * 100) / 100) : 1;
+  const open = scale < 1 ? `<div class="lin-fit" data-lineage-scale="${scale}" style="width:${Math.ceil(W * scale)}px;height:${Math.ceil(H * scale)}px">` : "";
+  const close = scale < 1 ? "</div>" : "";
+  return `${open}<div class="lin-canvas" data-lineage-tree data-nodes="${L.nodes.length}" data-edges="${L.edges.length}" style="width:${W}px;height:${H}px${scale < 1 ? `;transform:scale(${scale});transform-origin:0 0` : ""}">
     <svg class="lin-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><marker id="linArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#64748b"/></marker></defs>${paths}</svg>
-    ${axis}${gapHtml}${nodes}</div>`;
+    ${axis}${gapHtml}${nodes}</div>${close}`;
 }
 
 // ---------- Cluster graph ----------

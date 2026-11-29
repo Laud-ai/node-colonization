@@ -72,12 +72,17 @@ export function nearestBase(v: number[]): { base: string; dist2: number; dist: n
  * Exact HTML nameIdeology (era 0). Modifier sign quirk is intentionally unfixed.
  * Off-Compass / Void count uses the 12 core values only (no era keys).
  */
-export function nameIdeology(v: number[], era = 0): string {
-  const parts = nameIdeologyParts(v, era);
+export function nameIdeology(v: number[], era = 0, voidMin = 6): string {
+  const parts = nameIdeologyParts(v, era, voidMin);
   return parts.prefix + parts.base + (parts.mods.length ? " " + parts.mods.join(" ") : "");
 }
 
-export function nameIdeologyParts(v: number[], era = 0): { prefix: string; base: string; mods: string[] } {
+/** 0.24.0.1: Void needs `voidMin` extreme axes (6 = tool; 7 with ideoVoidStrict). */
+export function voidMinOf(G: GameState): number {
+  return G.rules && ruleOn(G, "ideoVoidStrict") ? Math.round(ruleNum(G, "voidMinExtreme")) : 6;
+}
+
+export function nameIdeologyParts(v: number[], era = 0, voidMin = 6): { prefix: string; base: string; mods: string[] } {
   const { base } = nearestBase(v);
   const o = vecObj(v);
   const mods: string[] = [];
@@ -90,7 +95,7 @@ export function nameIdeologyParts(v: number[], era = 0): { prefix: string; base:
   const nExt = Math.max(AXIS_COUNT, Math.min(v.length, eraAxisCount(era)));
   for (let i = 0; i < nExt; i++) if (Math.abs(v[i] ?? 0) > 75) extreme++;
   let prefix = "";
-  if (extreme >= 6) prefix = "Void ";
+  if (extreme >= voidMin) prefix = "Void ";
   else if (extreme >= 4) prefix = "Off-Compass ";
   return { prefix, base, mods: unique };
 }
@@ -121,8 +126,9 @@ export function displayIdeologyName(
   rite: ReligionRite | undefined,
   aliasOn: boolean,
   era = 0,
+  voidMin = 6,
 ): string {
-  const parts = nameIdeologyParts(v, era);
+  const parts = nameIdeologyParts(v, era, voidMin);
   const base = aliasOn ? aliasBaseName(parts.base, religion, rite) : parts.base;
   return parts.prefix + base + (parts.mods.length ? " " + parts.mods.join(" ") : "");
 }
@@ -178,8 +184,8 @@ function syncDisplay(G: GameState, c: Colony): void {
   if (!c.ideo) return;
   const aliasOn = ruleOn(G, "ideoReligionAlias");
   const era = G.ideoEra ?? 0;
-  const shown = displayIdeologyName(c.ideo, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined, aliasOn, era);
-  c.ideoName = nameIdeology(c.ideo, era);
+  const shown = displayIdeologyName(c.ideo, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined, aliasOn, era, voidMinOf(G));
+  c.ideoName = nameIdeology(c.ideo, era, voidMinOf(G));
   c.ideoBase = nearestBase(c.ideo).base;
   if (c.ideology.length === 0) c.ideology = [shown];
   else c.ideology[0] = shown;
@@ -218,7 +224,7 @@ export function seedColonyIdeology(G: GameState, c: Colony, parent?: Colony): vo
   }
   const named = nearestBase(c.ideo);
   c.ideoBase = named.base;
-  c.ideoName = nameIdeology(c.ideo, G.ideoEra ?? 0);
+  c.ideoName = nameIdeology(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
   c.ideoHoldBase = undefined;
   c.ideoHoldTurns = 0;
   syncDisplay(G, c);
@@ -352,7 +358,7 @@ function commitIdeology(G: GameState, c: Colony, before: string[], oldToolName: 
   const prevBase = c.ideoBase;
   const named = nearestBase(c.ideo);
   c.ideoBase = named.base;
-  c.ideoName = nameIdeology(c.ideo, G.ideoEra ?? 0);
+  c.ideoName = nameIdeology(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
   syncDisplay(G, c);
   recordIdentity(G, c, "ideology", before, tags, parents);
   if (c.ideoEpisode && prevBase && c.ideoBase !== prevBase && tags.includes("shift")) {
@@ -369,7 +375,7 @@ function resolveName(G: GameState, c: Colony, renameTag: "shift" | "blend" = "sh
   const oldTool = c.ideoName ?? before[0] ?? "";
   const oldBase = c.ideoBase ?? nearestBase(c.ideo).base;
   const named = nearestBase(c.ideo);
-  const newTool = nameIdeology(c.ideo);
+  const newTool = nameIdeology(c.ideo, 0, voidMinOf(G));
   const margin = ruleNum(G, "renameMargin") / 100;
   const holdNeed = Math.max(1, Math.round(ruleNum(G, "renameHold")));
 
@@ -409,7 +415,7 @@ function resolveName(G: GameState, c: Colony, renameTag: "shift" | "blend" = "sh
   }
   // modifiers may still change while the base is held
   if (newTool !== oldTool) {
-    const heldBaseTool = nameIdeologyParts(c.ideo, G.ideoEra ?? 0);
+    const heldBaseTool = nameIdeologyParts(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
     // keep old base in the official tool name until commit; still allow modifier-only updates on the held base
     const frozen = heldBaseTool.prefix + oldBase + (heldBaseTool.mods.length ? " " + heldBaseTool.mods.join(" ") : "");
     c.ideoName = frozen;
@@ -608,9 +614,22 @@ export function ideologyRadarSvg(
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dy="${dy}" class="ideo-label${locked ? " ideo-era-locked" : ""}">${escapeXml(ax.name)}</text>`;
   }).join("");
   const patronPoly = patron ? `<polygon points="${poly(patron)}" class="ideo-patron"/>` : "";
-  const bandPoly = band
-    ? `<polygon points="${poly(band.hi)}" class="ideo-overton-hi"/><polygon points="${poly(band.lo)}" class="ideo-overton-lo"/>`
-    : "";
+  // 0.24.0.1: band edges in display convention (flipped axes swap lo/hi), shaded ring between them.
+  let bandPoly = "";
+  if (band) {
+    const dl = disp(band.lo), dh = disp(band.hi);
+    const edge = (pick: (a: number, b: number) => number) => axes.map((_, i) => {
+      const locked = showEra && i >= AXIS_COUNT && (era < 1 || i >= band.lo.length);
+      const v = locked ? 0 : pick(dl[i] ?? 0, dh[i] ?? 0);
+      const [x, y] = pt(i, r * ((v + 100) / 200));
+      return [x, y] as const;
+    });
+    const outer = edge(Math.max), inner = edge(Math.min);
+    const ptsOf = (e: readonly (readonly [number, number])[]) => e.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    const pathOf = (e: readonly (readonly [number, number])[]) => "M" + e.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" L") + " Z";
+    bandPoly = `<path d="${pathOf(outer)} ${pathOf(inner)}" class="ideo-overton-fill" fill-rule="evenodd"/>`
+      + `<polygon points="${ptsOf(outer)}" class="ideo-overton-hi" data-overton-edge="top"/><polygon points="${ptsOf(inner)}" class="ideo-overton-lo" data-overton-edge="bottom"/>`;
+  }
   const ly = size - 42;
   const legendItems: string[] = [];
   const sw = (x: number, cls: string, dash: string, label: string) => {
@@ -619,14 +638,25 @@ export function ideologyRadarSvg(
       `<text x="${x + 20}" y="${ly + 3}" class="ideo-legend-label">${escapeXml(label)}</text>`,
     );
   };
+  // 0.24.0.1: two legend rows so Overton edges never sit on top of Patron / Self.
+  let row = 0;
+  const sw2 = (x: number, cls: string, dash: string, label: string) => {
+    const y = ly + row * 13;
+    legendItems.push(
+      `<line x1="${x}" y1="${y}" x2="${x + 16}" y2="${y}" class="${cls}" stroke-dasharray="${dash}"/>` +
+      `<text x="${x + 20}" y="${y + 3}" class="ideo-legend-label">${escapeXml(label)}</text>`,
+    );
+  };
+  void sw;
   if (band) {
-    sw(8, "ideo-overton-hi", "4 3", "Overton top edge (90th)");
-    sw(150, "ideo-overton-lo", "2 3", "Overton bottom edge (10th)");
+    sw2(8, "ideo-overton-hi", "4 3", "Overton top edge (90th)");
+    sw2(size / 2 + 4, "ideo-overton-lo", "2 3", "Overton bottom edge (10th)");
+    row = 1;
   }
-  if (patron) sw(8, "ideo-patron", "3 2", "Patron");
-  sw(band || patron ? 150 : 8, "ideo-self", "", "Self");
+  if (patron) sw2(8, "ideo-patron", "3 2", "Patron");
+  sw2(patron ? size / 2 + 4 : 8, "ideo-self", "", "Self");
   const legend = `<g class="ideo-legend">${legendItems.join("")}</g>`;
-  return `<svg class="ideo-radar-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Ideology radar"${showEra ? ' data-era-axes="1"' : ""}${era >= 1 ? ' data-era-unlocked="1"' : ""}>
+  return `<svg class="ideo-radar-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Ideology radar"${showEra ? ' data-era-axes="1"' : ""}${band ? ' data-overton="1"' : ""}${era >= 1 ? ' data-era-unlocked="1"' : ""}>
     ${rings}${spokes}${bandPoly}${patronPoly}<polygon points="${poly(self)}" class="ideo-self"/>${labels}${legend}
   </svg>`;
 }
@@ -640,7 +670,7 @@ export function blocDisplayName(G: GameState, b: EarthBloc): string {
   const aliasOn = !G.rules || ruleOn(G, "ideoReligionAlias");
   // Mixed blocs always use neutral family forms at bloc level.
   const rel = (b.religion as Religion | undefined) ?? "Mixed";
-  return displayIdeologyName(b.ideo!, rel, b.religionRite as ReligionRite | undefined, aliasOn, G.ideoEra ?? 0);
+  return displayIdeologyName(b.ideo!, rel, b.religionRite as ReligionRite | undefined, aliasOn, G.ideoEra ?? 0, voidMinOf(G));
 }
 
 export type { Religion, ReligionRite };

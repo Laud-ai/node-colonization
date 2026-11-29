@@ -12,7 +12,7 @@ function main(): void {
   const lines: string[] = [];
   let sumUnique = 0, sumEthno = 0, nMoon = 0, nMars = 0, nBelt = 0, dMoon = 0, dMars = 0, dBelt = 0;
   for (const seed of SEEDS) {
-    const s = GameSession.create(seed, {});
+    const s = GameSession.create(seed, { rules: process.env.RULES ? JSON.parse(process.env.RULES) : {} });
     s.simulateTurns(TURNS);
     const byBody: Record<string, Set<string>> = { Moon: new Set(), Mars: new Set(), Belt: new Set() };
     let ethno = 0;

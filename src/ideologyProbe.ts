@@ -6,13 +6,14 @@
 import { mulberry32 } from "./rng.js";
 import { applyRules } from "./rules.js";
 import { createGame, runTurn } from "./engine.js";
-import { dist, nameIdeologyParts } from "./ideology.js";
+import { dist, nameIdeologyParts, voidMinOf } from "./ideology.js";
+import type { GameState } from "./types.js";
 
 const SEEDS = [7, 42, 99, 256, 1024];
 const TURNS = 120;
 
-function offCompassOrVoid(v: number[]): { off: boolean; voided: boolean } {
-  const p = nameIdeologyParts(v);
+function offCompassOrVoid(v: number[], G?: GameState): { off: boolean; voided: boolean } {
+  const p = nameIdeologyParts(v, 0, G ? voidMinOf(G) : 6);
   return { off: p.prefix.startsWith("Off-Compass"), voided: p.prefix.startsWith("Void") };
 }
 
@@ -22,7 +23,7 @@ function main(): void {
   for (const seed of SEEDS) {
     const rng = mulberry32(seed);
     const G = createGame(seed, rng);
-    applyRules(G, {});
+    applyRules(G, process.env.RULES ? JSON.parse(process.env.RULES) : {});
     const lastName = new Map<string, string>();
     let renames = 0;
     for (let t = 0; t < TURNS; t++) {
@@ -42,7 +43,7 @@ function main(): void {
       }
     }
     for (const c of withVec) {
-      const { off, voided } = offCompassOrVoid(c.ideo!);
+      const { off, voided } = offCompassOrVoid(c.ideo!, G);
       if (off) nOff++;
       if (voided) nVoid++;
       nNames++;

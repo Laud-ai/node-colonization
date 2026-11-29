@@ -70,3 +70,47 @@ test("0.24.0 lineage legend + colony timeline; culture and radar screenshots", a
     await lin.screenshot({ path: path.join(dir, "lineage-024-timeline.png") });
   }
 });
+
+test("0.24.0.1 radar Overton edges + lineage gaps/narrow reflow screenshots", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  const dir = path.resolve(browserName === "firefox" ? "out/smoke/firefox" : "out/smoke");
+  fs.mkdirSync(dir, { recursive: true });
+  await page.setViewportSize({ width: 1400, height: 950 });
+  await page.goto("/");
+  await useDockedLayout(page);
+  await page.locator("#setupSeed").fill("42");
+  await page.locator("#btnBeginSim").click();
+  await expect(page.locator("#playScreen")).toBeVisible();
+  for (let i = 0; i < 4; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }
+  const radar = page.locator("[data-ideo-radar] .ideo-radar-svg");
+  await expect(radar).toHaveAttribute("data-overton", "1", { timeout: 20_000 });
+  await expect(radar.locator('[data-overton-edge="top"]')).toHaveCount(1);
+  await expect(radar.locator('[data-overton-edge="bottom"]')).toHaveCount(1);
+  await expect(radar.getByText("Overton top edge (90th)")).toBeVisible();
+  await page.locator("[data-ideo-radar]").screenshot({ path: path.join(dir, "radar-overton-02401.png") });
+
+  await page.locator('[data-restore="lineage"]').click();
+  const lin = page.locator('.win[data-win="lineage"]');
+  await expect(lin.locator("[data-lineage-tree]")).toBeVisible();
+  const noOverlap = async () => {
+    const boxes = await lin.evaluate((root) => {
+      const r = (el: Element) => { const b = el.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right }; };
+      return { gaps: [...root.querySelectorAll("[data-lineage-gap]")].map(r), turns: [...root.querySelectorAll(".lin-turn:not(.lin-gap)")].map(r) };
+    });
+    for (const g of boxes.gaps) for (const t of boxes.turns) {
+      const hit = g.t < t.b - 1 && t.t < g.b - 1 && g.l < t.r && t.l < g.r;
+      expect(hit, "gap label overlaps a turn label").toBe(false);
+    }
+  };
+  await lin.locator('[data-lineage-kind="culture"]').click();
+  await noOverlap();
+  await lin.screenshot({ path: path.join(dir, "lineage-02401-culture.png") });
+  const wideW = await lin.locator(".lin-node").first().evaluate((el) => el.getBoundingClientRect().width);
+  await page.setViewportSize({ width: 760, height: 950 });
+  await page.waitForTimeout(400);
+  await expect(lin.locator("[data-lineage-tree]")).toBeVisible();
+  await noOverlap();
+  const narrowW = await lin.locator(".lin-node").first().evaluate((el) => el.getBoundingClientRect().width);
+  expect(narrowW).toBeLessThanOrEqual(wideW);
+  await lin.screenshot({ path: path.join(dir, "lineage-02401-narrow.png") });
+});

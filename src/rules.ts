@@ -230,6 +230,10 @@ export const RULE_DEFS: RuleDef[] = [
     help: "Minimum vector cosine for the ideology affinity point when ideoAffinityCosine is on." },
   { id: "ideoEraRadar", label: "Show era axes on the radar", group: "Ideology 2.0", kind: "bool", def: true, legacy: false,
     help: "Always draw the three era-1 axes on the ideology radar, greyed until they unlock. Off = 12-axis radar (0.23.2)." },
+  { id: "ideoVoidStrict", label: "Stricter Void prefix (0.24.0.1)", group: "Ideology 2.0", kind: "bool", def: true, legacy: false,
+    help: "Void needs voidMinExtreme core axes past ±75 instead of the tool's 6 (Off-Compass unchanged). Off = 0.24.0 (6)." },
+  { id: "voidMinExtreme", label: "Void: extreme axes needed", group: "Ideology 2.0", kind: "number", def: 7, legacy: 7, min: 6, max: 12, step: 1,
+    help: "Used when ideoVoidStrict is on." },
 
 
   // —— 0.24.0 Culture 2.0 (master off = exact 0.23.2 string tags) ——
@@ -269,6 +273,11 @@ export const RULE_DEFS: RuleDef[] = [
     help: "Gaussian scale. Same heritage and a 20-point RMS gap is about 0.7 closeness." },
   { id: "ethnoIwDist", label: "Earth-like IW distance", group: "Culture 2.0", kind: "number", def: 0.85, legacy: 0.85, min: 0.1, max: 3, step: 0.05,
     help: "In WVS units (slider/40). Beyond this from every real country, a coined ethnonym is used." },
+  // —— 0.24.0.1 naming tune ——
+  { id: "ethnoLoose", label: "Less stingy ethnogenesis (0.24.0.1)", group: "Culture 2.0", kind: "bool", def: true, legacy: false,
+    help: "Use the loose Earth-like distance below instead of ethnoIwDist (colonies' IW positions rarely pass 0.85 from the 127 real countries, so 0.24.0 never coined a people). Off = 0.24.0." },
+  { id: "ethnoIwDistLoose", label: "Earth-like IW distance (loose)", group: "Culture 2.0", kind: "number", def: 0.28, legacy: 0.28, min: 0.1, max: 3, step: 0.01,
+    help: "Used when ethnoLoose is on. About the 95th–99th percentile of colony distances at T120, so a few new peoples per game." },
 ];
 
 export type Rules = Record<string, number | boolean>;

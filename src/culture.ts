@@ -15,6 +15,10 @@ import {
   type OriginCulture,
 } from "./cultureData.js";
 
+/** 0.24.0.1: Earth-like threshold; ethnoLoose uses the tighter ethnoIwDistLoose (colonies rarely pass 0.85). */
+export function ethnoDistOf(G: GameState): number {
+  return G.rules && ruleOn(G, "ethnoLoose") ? ruleNum(G, "ethnoIwDistLoose") : ruleNum(G, "ethnoIwDist");
+}
 export function cultureOn(G: GameState): boolean {
   return !!G.rules && ruleOn(G, "cultureHeritage");
 }
@@ -164,7 +168,7 @@ function minorityLabels(h: Record<string, number>, lead: string): string[] {
 
 function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "blend" | "import" | "develop" = "shift", extraParents: string[] = [], source?: { colony?: Colony; bloc?: string }): void {
   if (!c.cultureVec) return;
-  const dist = ruleNum(G, "ethnoIwDist");
+  const dist = ethnoDistOf(G);
   const parts = nameCultureParts(c.cultureVec, dist, c.body, c.heritage);
   const lead = dominantHeritage(c.cultureVec ? c.heritage : undefined) ?? parts.name;
   const tags = [parts.name, ...minorityLabels(c.heritage ?? {}, lead)];
@@ -245,7 +249,7 @@ export function seedColonyCulture(G: GameState, c: Colony, parent?: Colony): voi
   }
   c.cultProsperStreak = 0;
   // first seed: write tags without a lineage event (founding is the root)
-  const dist = ruleNum(G, "ethnoIwDist");
+  const dist = ethnoDistOf(G);
   const parts = nameCultureParts(c.cultureVec!, dist, c.body, c.heritage);
   const lead = dominantHeritage(c.heritage) ?? parts.name;
   c.cultureName = parts.name;
@@ -406,7 +410,7 @@ export function tickCulture(G: GameState, helpers: {
     for (let i = 0; i < CULTURE_AXIS_COUNT; i++) c.cultureVec[i] = clamp100(Math.round(c.cultureVec[i]!));
     if (!ethno) {
       // still update near-Earth names; coined names only if ethnogenesis is on
-      const parts = nameCultureParts(c.cultureVec, ruleNum(G, "ethnoIwDist"), c.body, c.heritage);
+      const parts = nameCultureParts(c.cultureVec, ethnoDistOf(G), c.body, c.heritage);
       if (parts.coined) {
         // stay on the last Earth-like name (nearest country + modifiers) when ethnogenesis is off
         const near = nearestReal(c.cultureVec, 1)[0];
