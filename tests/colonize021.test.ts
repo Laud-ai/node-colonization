@@ -76,7 +76,7 @@ test("0.21.0 waves fire, stay capped, and stall when the founder can't supply", 
   assert.ok(opened > 0, "waves open");
   assert.ok(waveFounds <= opened, `wave colonies (${waveFounds}) ≤ waves opened (${opened}) × waveMaxColonies 1`);
   // supply brake: a bloc with 2+ colonies and no feed surplus loses its wave
-  const rng = mulberry32(5); const H = createGame(42, rng); applyRules(H, { ideologyVectors: false });
+  const rng = mulberry32(5); const H = createGame(42, rng); applyRules(H, { ideologyVectors: false, cultureHeritage: false });
   let tested = false;
   for (let t = 0; t < 80 && !tested; t++) {
     runTurn(H, rng);
@@ -112,7 +112,7 @@ test("0.21.0 daughters: need level, inherit identity, record their parent", () =
 });
 
 test("0.21.0 event log: tags, blend parents, no double revolution, one snapshot per turn", () => {
-  const G = full(42);
+  const G = play(42, 120, { ideologyVectors: false, cultureHeritage: false });
   const ev = G.events!;
   assert.ok(ev.length > 100);
   assert.deepEqual(ev.map((e) => e.seq), ev.map((_, i) => i), "sequence numbers are contiguous");

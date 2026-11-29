@@ -49,6 +49,10 @@ function snapshotOf(G: GameState): TurnSnapshot {
       ideo: c.ideo ? c.ideo.slice() : undefined,
       ideoName: c.ideoName,
       religion: c.religion,
+      cultureVec: c.cultureVec ? c.cultureVec.slice() : undefined,
+      cultureName: c.cultureName,
+      heritage: c.heritage ? { ...c.heritage } : undefined,
+      language: c.language,
     })),
   };
 }

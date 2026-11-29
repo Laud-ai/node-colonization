@@ -1016,7 +1016,7 @@ describe("0.7.2/0.7.3 corp cultures + evocative naming + rename", () => {
   });
 
   it("renameColony / renameCulture / renameIdeology persist", () => {
-    const session = GameSession.create(42);
+    const session = GameSession.create(42, { rules: { cultureHeritage: false } });
     const id = session.state.colonies[0]!.id;
     assert.ok(session.renameColony(id, "Fort Example"));
     assert.equal(session.state.colonies[0]!.name, "Fort Example");

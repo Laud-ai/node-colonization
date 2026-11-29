@@ -1,6 +1,13 @@
 {
-  "live": "0.23.2",
+  "live": "0.24.0",
   "versions": [
+    {
+      "version": "0.24.0",
+      "summary": "Culture core, lineage graph fix, era-axis visibility, radar legend",
+      "available": true,
+      "date": "2026-11-29",
+      "path": "versions/0.24.0/index.html"
+    },
     {
       "version": "0.23.2",
       "summary": "Overton window, era axes, camp axis",

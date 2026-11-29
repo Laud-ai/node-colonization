@@ -6,6 +6,7 @@ import { extras, missingDepsOf, strainedNodes } from "./nodes.js";
 import { BASAL_NODES, isIndependent, sameBloc } from "./l3.js";
 import { solarBlocParamsOf } from "./nation.js";
 import { ideologyCampVector } from "./ideology.js";
+import { closenessToPatron, cultureOn } from "./culture.js";
 import { ruleNum, ruleOn } from "./rules.js";
 
 export type TradeSourceLike =
@@ -352,7 +353,9 @@ export function evaluateAllianceShifts(
       const cCamp = cultureCamp(c.culture);
       const homeIdeo = ideologies[bloc.name];
       const homeCult = cultures[bloc.name];
-      if (homeCult && !c.culture.includes(homeCult)) cultureMismatch += 1;
+      if (G.rules && cultureOn(G) && c.cultureVec) {
+        if (closenessToPatron(G, c) <= 0.25) cultureMismatch += 1;
+      } else if (homeCult && !c.culture.includes(homeCult)) cultureMismatch += 1;
       if (iCamp === "West" || cCamp === "West") westPull += 1;
       if (iCamp === "East" || cCamp === "East") eastPull += 1;
       if (defaultAll === "West" || defaultAll === "East") {

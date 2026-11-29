@@ -1,4 +1,5 @@
 import { dist, inheritIdeology, officialPatronBase, officialPatronVector, onRevolutionIdeology } from "./ideology.js";
+import { closenessToPatron, cultureOn, inheritCulture } from "./culture.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { extraFervor } from "./fervorHooks.js";
 /**
@@ -519,7 +520,9 @@ export function computeFervorLedger(G: GameState, c: Colony): number {
   if (P.missingBasalCap > 0) basalTerm = Math.min(basalTerm, P.missingBasalCap);
   s += basalTerm;
 
-  if (cultureMisalignedWithPatron(c)) s += P.wCultureMisalign;
+  if (G.rules && cultureOn(G) && c.cultureVec && !isIndependent(c)) {
+    s += P.wCultureMisalign * (1 - closenessToPatron(G, c));
+  } else if (cultureMisalignedWithPatron(c)) s += P.wCultureMisalign;
   if (G.rules && ruleOn(G, "ideoGradedMisalign") && c.ideo) {
     const pv = officialPatronVector(c.patron);
     if (pv && !isIndependent(c)) {
@@ -544,7 +547,9 @@ export function computeFervorLedger(G: GameState, c: Colony): number {
   if (P.wSurvivalFailure && hasSurvivalFailurePressure(c)) s += P.wSurvivalFailure;
   if (P.wSolarHegemony && hasSolarHegemonyPressure(G, c, P)) s += P.wSolarHegemony;
 
-  if (!cultureMisalignedWithPatron(c)) s -= P.wCultureAlign;
+  if (G.rules && cultureOn(G) && c.cultureVec && !isIndependent(c)) {
+    s -= P.wCultureAlign * closenessToPatron(G, c);
+  } else if (!cultureMisalignedWithPatron(c)) s -= P.wCultureAlign;
   if (G.rules && ruleOn(G, "ideoGradedMisalign") && c.ideo) {
     const pv = officialPatronVector(c.patron);
     if (pv && !isIndependent(c)) {
@@ -797,7 +802,7 @@ export function tryIndependentFound(G: GameState, founder: Colony, rng: Rng): bo
     liegeId,
     rng,
   });
-  inheritIdeology(G, col, founder);
+  inheritIdeology(G, col, founder); inheritCulture(G, col, founder);
   G.colonies.push(col);
   G.lastFoundTurn = G.turn;
   d.pushLog(

@@ -95,6 +95,7 @@ export interface ColonySnap {
   /** 0.23.0 vector fields (absent when ideologyVectors is off). */
   ideo?: number[]; ideoName?: string; ideoBase?: string; religion?: string; religionRite?: string;
   patronIdeo?: number[]; patronIdeoName?: string;
+  cultureVec?: number[]; cultureName?: string; cultureNearest?: string; language?: string; heritage?: Record<string, number>; showEraAxes?: boolean;
   overtonLo?: number[]; overtonHi?: number[]; ideoStability?: number; ideoOutside?: boolean; ideoEra?: number;
   acted: boolean; rp: number; level: number; strain: number; logiAvail: number; logiCap: number;
   occupied: number; isActing: boolean; nodes: NodeRow[]; summary: NodeSummary; lines: LineSnap[];
@@ -350,6 +351,9 @@ function snapColony(G: GameState, c: Colony, actingId: string | null): ColonySna
     patronIdeo: (G.blocs.find((b) => b.name === c.patron)?.ideo?.slice()
       ?? (c.patron === "Independent" ? c.ideoOrigin?.slice() : undefined)),
     patronIdeoName: G.blocs.find((b) => b.name === c.patron)?.ideoName,
+    cultureVec: c.cultureVec?.slice(), cultureName: c.cultureName, cultureNearest: c.cultureNearest,
+    language: c.language, heritage: c.heritage ? { ...c.heritage } : undefined,
+    showEraAxes: !!G.rules && ruleOn(G, "ideoEraRadar"),
     overtonLo: G.overtonLo?.slice(), overtonHi: G.overtonHi?.slice(),
     ideoStability: c.ideoStability, ideoOutside: c.ideoOutside, ideoEra: G.ideoEra,
     acted: c.acted, rp: rp(c, G.bodyTF), level: colonyLevel(c),

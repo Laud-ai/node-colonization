@@ -18,7 +18,7 @@ test("0.21.1 lineage: blend keeps both parents, shift links old → new, nodes n
   const events = [
     ev(0, 5, "ideology", ["a"], { tags: ["blend"], parents: ["Liberal", "Pioneerism"], before: { ideology: ["Liberal", "Pioneerism"] }, after: { ideology: ["Liberal-Pioneerism"] } }),
     ev(1, 9, "ideology", ["b"], { tags: ["overwrite"], parents: ["Socialism"], before: { ideology: ["Socialism"] }, after: { ideology: ["Technocracy"] } }),
-    ev(2, 12, "ideology", ["b"], { tags: ["import"], before: { ideology: ["Technocracy"] }, after: { ideology: ["Technocracy", "Liberal-Pioneerism"] } }),
+    ev(2, 12, "ideology", ["b", "a"], { names: ["B", "A"], tags: ["import"], parents: ["Liberal-Pioneerism"], before: { ideology: ["Technocracy"] }, after: { ideology: ["Technocracy", "Liberal-Pioneerism"] } }),
     ev(3, 7, "culture", ["a"], { tags: ["blend"], parents: ["American"], before: { culture: ["American"] }, after: { culture: ["American-hybrid"] } }),
   ];
   const L = buildLineage({ events, timeline }, "ideology");
@@ -26,7 +26,9 @@ test("0.21.1 lineage: blend keeps both parents, shift links old → new, nodes n
   assert.equal(edge("Liberal", "Liberal-Pioneerism")?.kind, "blend");
   assert.equal(edge("Pioneerism", "Liberal-Pioneerism")?.kind, "blend");
   assert.equal(edge("Socialism", "Technocracy")?.kind, "shift");
-  assert.equal(L.edges.length, 3, "imports add a site, not an edge");
+  assert.equal(edge("Technocracy", "Liberal-Pioneerism")?.kind, "import");
+  assert.equal(edge("Technocracy", "Liberal-Pioneerism")?.label, "A → B");
+  assert.equal(L.edges.length, 4, "imports are thin source → receiver arrows");
   const lp = L.nodes.find((n) => n.tag === "Liberal-Pioneerism")!;
   assert.deepEqual(lp.sites.map((s) => [s.name, s.turn]), [["A", 5], ["B", 12]]);
   assert.equal(lp.first, 5);
@@ -41,7 +43,7 @@ test("0.21.1 lineage: blend keeps both parents, shift links old → new, nodes n
   const B = buildLineage({ events, timeline }, "ideology", "b");
   assert.deepEqual(B.nodes.map((n) => n.tag), ["Socialism", "Technocracy", "Liberal-Pioneerism"]);
   // the colony path also chains its import from the lead tag (dotted "adopt" edge), the general tree doesn't
-  assert.deepEqual(B.edges.map((e) => `${e.from}→${e.to}:${e.kind}`), ["Socialism→Technocracy:shift", "Technocracy→Liberal-Pioneerism:adopt"]);
+  assert.deepEqual(B.edges.map((e) => `${e.from}→${e.to}:${e.kind}`), ["Socialism→Technocracy:shift", "Technocracy→Liberal-Pioneerism:import"]);
   assert.ok(!L.edges.some((e) => e.kind === "adopt"));
   assert.ok(B.nodes.every((n) => n.sites.every((s) => s.colonyId === "b")));
 });

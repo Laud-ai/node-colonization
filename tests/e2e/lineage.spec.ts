@@ -15,6 +15,8 @@ test("0.21.1 Lineage trees + cluster graph replay", async ({ page, browserName }
   await page.locator('[data-setup-tab="rules"]').click();
   const vec = page.locator('[data-rule="ideologyVectors"]');
   if (await vec.isChecked()) await vec.uncheck();
+  const cult = page.locator('[data-rule="cultureHeritage"]');
+  if (await cult.count() && await cult.isChecked()) await cult.uncheck();
   await page.locator('[data-setup-tab="fervor"]').click();
   await page.locator("#setupSeed").fill("42");
   await page.locator("#btnBeginSim").click();

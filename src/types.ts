@@ -32,6 +32,10 @@ export interface EarthBloc {
   ideoName?: string;
   religion?: string;
   religionRite?: string;
+  /** 0.24.0 official culture vector, heritage mix, language. */
+  cultureVec?: number[];
+  heritage?: Record<string, number>;
+  language?: string;
 }
 
 export interface ImportRoute {
@@ -173,6 +177,15 @@ export interface Colony {
   /** Minimal religion tag for display aliasing (full culture religion is 0.24.0). */
   religion?: string;
   religionRite?: string;
+  /** 0.24.0 10-axis culture values, heritage mix, language (when cultureHeritage is on). */
+  cultureVec?: number[];
+  heritage?: Record<string, number>;
+  language?: string;
+  cultureName?: string;
+  cultureNearest?: string;
+  cultureCoined?: boolean;
+  cultureOrigin?: number[];
+  cultProsperStreak?: number;
   /** Origin / last-patron vector for dissent memory after independence. */
   ideoOrigin?: number[];
   ideoDissentUntil?: number;
@@ -280,6 +293,8 @@ export interface GameState {
   rules?: Record<string, number | boolean>;
   /** 0.23.2 unlocked era (0 = core 12 axes only). */
   ideoEra?: number;
+  /** Turn era 1 unlocked (0.24.0 banner / history). */
+  ideoEraUnlockedTurn?: number;
   /** 0.23.2 current Overton percentile edges and per-axis band (raw convention). */
   overtonPLow?: number;
   overtonPHigh?: number;
@@ -340,5 +355,5 @@ export interface GameEvent {
 export interface TurnSnapshot {
   turn: number;
   alliances: Record<string, string>;
-  cols: { id: string; name: string; patron: string; liege: string | null; body: Body; level: number; ideology: string[]; culture: string[]; trade: string[]; war: boolean; fervor?: number; hoarder?: boolean; ideo?: number[]; ideoName?: string; religion?: string }[];
+  cols: { id: string; name: string; patron: string; liege: string | null; body: Body; level: number; ideology: string[]; culture: string[]; trade: string[]; war: boolean; fervor?: number; hoarder?: boolean; ideo?: number[]; ideoName?: string; religion?: string; cultureVec?: number[]; cultureName?: string; heritage?: Record<string, number>; language?: string }[];
 }

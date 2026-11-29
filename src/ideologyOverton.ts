@@ -4,6 +4,7 @@
  */
 import type { Colony, GameState } from "./types.js";
 import { ruleNum, ruleOn } from "./rules.js";
+import { recordEvent } from "./events.js";
 import {
   AXIS_COUNT, BLOC_IDEOLOGY, EAST_BLOC_NAMES, ERA_OF_AXIS, TOTAL_AXES, WEST_BLOC_NAMES,
 } from "./ideologyData.js";
@@ -178,12 +179,20 @@ export function maybeUnlockEra(G: GameState): void {
   const l5 = G.colonies.some((c) => !!c.projectActive || (c.projectsDone && c.projectsDone.length > 0));
   if (belt || l5) {
     G.ideoEra = 1;
+    G.ideoEraUnlockedTurn = G.turn;
     for (const c of G.colonies) padEraAxes(c, 1);
     for (const b of G.blocs) {
       if (b.ideo && b.ideo.length < 15) {
         while (b.ideo.length < 15) b.ideo.push(0);
       }
     }
+    const why = belt ? "a bloc reached the Belt" : "an L5 project began";
+    G.log.push({ turn: G.turn, msg: `✦ ERA AXES UNLOCKED: ${why}.`, imp: true });
+    G.turnAnnouncements.push("Era axes unlocked");
+    recordEvent(G, {
+      type: "milestone", colonies: [], blocs: [], tags: ["era"],
+      text: `Era axes unlocked (${why}).`,
+    });
   }
 }
 

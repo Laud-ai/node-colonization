@@ -8,7 +8,7 @@ import { recordIdentity } from "./events.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { mulberry32 } from "./rng.js";
 import {
-  AXIS_COUNT, AXIS_IDS, AXES, BLOC_IDEOLOGY, FAMILY_BY_BASE, INDEX, INDEX_VEC, NO_ALIAS_BASES,
+  AXIS_COUNT, AXIS_IDS, AXES, BLOC_IDEOLOGY, ERA_AXES, FAMILY_BY_BASE, INDEX, INDEX_VEC, NO_ALIAS_BASES,
   type BlocIdeoDef, type Religion, type ReligionRite,
 } from "./ideologyData.js";
 import {
@@ -558,16 +558,34 @@ export function displayVector(raw: number[]): number[] {
   return AXES.map((ax, i) => (ax.flip ? -(raw[i] ?? 0) : (raw[i] ?? 0)));
 }
 
-export function ideologyRadarSvg(self: number[], patron?: number[] | null, size = 280, band?: { lo: number[]; hi: number[] } | null): string {
-  const cx = size / 2, cy = size / 2, r = size * 0.34;
-  const n = AXIS_COUNT;
+export function ideologyRadarSvg(
+  self: number[],
+  patron?: number[] | null,
+  size = 280,
+  band?: { lo: number[]; hi: number[] } | null,
+  opts?: { era?: number; showEra?: boolean },
+): string {
+  const showEra = !!opts?.showEra;
+  const era = opts?.era ?? 0;
+  const eraAxes = showEra ? ERA_AXES.slice(0, 3) : [];
+  const axes = showEra ? [...AXES, ...eraAxes] : AXES;
+  const n = axes.length;
+  const legendH = 52;
+  const cx = size / 2, cy = (size - legendH) / 2 + 4, r = size * 0.30;
   const pt = (i: number, radius: number) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     return [cx + radius * Math.cos(ang), cy + radius * Math.sin(ang)];
   };
-  const poly = (vec: number[]) => {
+  const disp = (vec: number[]) => {
     const d = displayVector(vec);
-    return d.map((v, i) => {
+    const out = d.slice();
+    for (let i = d.length; i < n; i++) out[i] = vec[i] ?? 0;
+    return out;
+  };
+  const poly = (vec: number[], lockedZero = false) => {
+    const d = disp(vec);
+    return axes.map((_, i) => {
+      const v = (showEra && i >= AXIS_COUNT && era < 1) || lockedZero ? 0 : (d[i] ?? 0);
       const radius = r * ((v + 100) / 200);
       const [x, y] = pt(i, radius);
       return `${x.toFixed(1)},${y.toFixed(1)}`;
@@ -577,24 +595,39 @@ export function ideologyRadarSvg(self: number[], patron?: number[] | null, size 
     const pts = Array.from({ length: n }, (_, i) => pt(i, r * s).map((x) => x.toFixed(1)).join(",")).join(" ");
     return `<polygon points="${pts}" class="ideo-ring"/>`;
   }).join("");
-  const spokes = Array.from({ length: n }, (_, i) => {
+  const spokes = axes.map((ax, i) => {
     const [x, y] = pt(i, r);
-    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ideo-spoke"/>`;
+    const locked = showEra && i >= AXIS_COUNT && era < 1;
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ideo-spoke${locked ? " ideo-era-locked" : ""}"/>`;
   }).join("");
-  const labels = AXES.map((ax, i) => {
-    const [x, y] = pt(i, r + 18);
+  const labels = axes.map((ax, i) => {
+    const [x, y] = pt(i, r + 16);
     const anchor = x < cx - 8 ? "end" : x > cx + 8 ? "start" : "middle";
     const dy = y < cy - 8 ? "-0.2em" : y > cy + 8 ? "0.9em" : "0.35em";
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dy="${dy}" class="ideo-label">${escapeXml(ax.name)}</text>`;
+    const locked = showEra && i >= AXIS_COUNT && era < 1;
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dy="${dy}" class="ideo-label${locked ? " ideo-era-locked" : ""}">${escapeXml(ax.name)}</text>`;
   }).join("");
-  const patronPoly = patron
-    ? `<polygon points="${poly(patron)}" class="ideo-patron"/>`
-    : "";
+  const patronPoly = patron ? `<polygon points="${poly(patron)}" class="ideo-patron"/>` : "";
   const bandPoly = band
     ? `<polygon points="${poly(band.hi)}" class="ideo-overton-hi"/><polygon points="${poly(band.lo)}" class="ideo-overton-lo"/>`
     : "";
-  return `<svg class="ideo-radar-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Ideology radar">
-    ${rings}${spokes}${bandPoly}${patronPoly}<polygon points="${poly(self)}" class="ideo-self"/>${labels}
+  const ly = size - 42;
+  const legendItems: string[] = [];
+  const sw = (x: number, cls: string, dash: string, label: string) => {
+    legendItems.push(
+      `<line x1="${x}" y1="${ly}" x2="${x + 16}" y2="${ly}" class="${cls}" stroke-dasharray="${dash}"/>` +
+      `<text x="${x + 20}" y="${ly + 3}" class="ideo-legend-label">${escapeXml(label)}</text>`,
+    );
+  };
+  if (band) {
+    sw(8, "ideo-overton-hi", "4 3", "Overton top edge (90th)");
+    sw(150, "ideo-overton-lo", "2 3", "Overton bottom edge (10th)");
+  }
+  if (patron) sw(8, "ideo-patron", "3 2", "Patron");
+  sw(band || patron ? 150 : 8, "ideo-self", "", "Self");
+  const legend = `<g class="ideo-legend">${legendItems.join("")}</g>`;
+  return `<svg class="ideo-radar-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Ideology radar"${showEra ? ' data-era-axes="1"' : ""}${era >= 1 ? ' data-era-unlocked="1"' : ""}>
+    ${rings}${spokes}${bandPoly}${patronPoly}<polygon points="${poly(self)}" class="ideo-self"/>${labels}${legend}
   </svg>`;
 }
 

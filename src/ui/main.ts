@@ -1,4 +1,5 @@
 import { ideologyRadarSvg } from "../ideology.js";
+import { cultureRadarSvg } from "../culture.js";
 import { solarMapSvg } from "./flags.js";
 import { flagDesignToSvg } from "../flagDesign.js";
 import { flagGalleryHtml } from "./flagGallery.js";
@@ -620,13 +621,18 @@ function renderDetail(snap: UiSnapshot): void {
     <div class="summary-group ideology"><div class="summary-title">Ideology</div>
       <div class="summary-items">${ideoChips || '<span class="tags">—</span>'}${importedChips ? ` <span class="tags">imported:</span> ${importedChips}` : ""}${developNote}</div>
       ${sel.ideo ? `<div class="ideo-radar" data-ideo-radar="1">
-        ${ideologyRadarSvg(sel.ideo, sel.patronIdeo, 280, sel.overtonLo && sel.overtonHi ? { lo: sel.overtonLo, hi: sel.overtonHi } : null)}
-        <div class="ideo-legend">Gold: this colony${sel.patronIdeo ? " · dashed: patron" : ""}</div>
+        ${ideologyRadarSvg(sel.ideo, sel.patronIdeo, 280, sel.overtonLo && sel.overtonHi ? { lo: sel.overtonLo, hi: sel.overtonHi } : null, { era: sel.ideoEra ?? 0, showEra: !!sel.showEraAxes })}
         <div class="ideo-meta">${sel.religion ? `Religion: ${esc(sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""} · ` : ""}${sel.ideoName && sel.ideoName !== sel.ideology[0] ? `Tool name: ${esc(sel.ideoName)}` : ""}${sel.ideoStability != null ? ` · S ${sel.ideoStability.toFixed(2)}${sel.ideoOutside ? " (outside window)" : ""}` : ""}${sel.ideoEra ? ` · era ${sel.ideoEra}` : ""}</div>
       </div>` : ""}
     </div>
     <div class="summary-group culture"><div class="summary-title">Culture</div>
-      <div class="summary-items">${cultChips || '<span class="tags">—</span>'}</div></div>
+      <div class="summary-items">${cultChips || '<span class="tags">—</span>'}</div>
+      ${sel.cultureVec ? `<div class="cult-panel" data-cult-panel="1">
+        ${sel.language || sel.religion || sel.cultureNearest ? `<div class="ideo-meta">${sel.language ? `Language: ${esc(sel.language)}` : ""}${sel.religion ? ` · Religion: ${esc(sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""}` : ""}${sel.cultureNearest ? ` · nearest Earth: ${esc(sel.cultureNearest)}` : ""}</div>` : ""}
+        ${sel.heritage ? `<div class="cult-heritage" title="Heritage mix">${Object.entries(sel.heritage).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<span class="cult-her-item"><span class="cult-her-bar" style="width:${Math.round(v*100)}%"></span><span class="cult-her-label">${esc(k)} ${Math.round(v*100)}%</span></span>`).join("")}</div>` : ""}
+        ${cultureRadarSvg(sel.cultureVec, 260)}
+      </div>` : ""}
+    </div>
     ${group("Developed", sel.summary.developed, "developed")}
     ${group("Clean imports", sel.summary.cleanImports, "imports")}
     ${group("Free excess", sel.summary.freeExcess, "free")}

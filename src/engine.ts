@@ -6,6 +6,10 @@ import {
   afterIdeologyChange, applyIdeologyFusion, cosine, ensureIdeology, ideologyVectorsOn,
   seedColonyIdeology, startIdeologyEpisode, tickIdeology,
 } from "./ideology.js";
+import {
+  applyCultureDevelop as applyCultureDevelopVec, applyCultureImport as applyCultureImportVec, closenessOf,
+  cultureOn, ensureCulture, seedColonyCulture, tickCulture,
+} from "./culture.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { tickProjects } from "./l5.js";
 import { chance, mulberry32, pick, type Rng } from "./rng.js";
@@ -311,6 +315,7 @@ export function makeColony(G: GameState, cfg: {
     c.logisticsLines.push(makeSpecialtyLogisticsLine(c));
   }
   if (ideologyVectorsOn(G)) seedColonyIdeology(G, c);
+  if (cultureOn(G)) seedColonyCulture(G, c);
   return c;
 }
 
@@ -634,7 +639,11 @@ export function socialAffinity(G: GameState, a: Colony, b: Colony): number {
     const bA = blocByName(G, b.patron)?.alliance;
     if (aA && bA && aA === bA) score += 1;
   }
-  if (a.culture.some((t) => b.culture.includes(t))) score += 1;
+  if (G.rules && cultureOn(G) && a.cultureVec && b.cultureVec) {
+    const cl = closenessOf(G, a, b);
+    if (cl >= 0.6) score += 1;
+    else if (cl <= 0.25) score -= 1;
+  } else if (a.culture.some((t) => b.culture.includes(t))) score += 1;
   if (G.rules && ruleOn(G, "ideoAffinityCosine") && a.ideo && b.ideo) {
     if (cosine(a.ideo, b.ideo) >= ruleNum(G, "affinityCosine")) score += 1;
   } else {
@@ -771,6 +780,13 @@ function ideologyTagFromSource(source: TradeSource): string {
 /** Population import start: permanently append culture from source (survives cancel). */
 function applyCultureImport(G: GameState, actor: Colony, source: TradeSource): void {
   if (source.node !== "Population") return;
+  if (cultureOn(G)) {
+    if (!actor.cultureVec) seedColonyCulture(G, actor);
+    applyCultureImportVec(G, actor, source.kind === "colony"
+      ? { kind: "colony", colony: source.colony }
+      : { kind: "earth", bloc: source.bloc });
+    return;
+  }
   const add = cultureTagFromSource(source);
   if (!actor.culture.includes(add)) {
     const before = actor.culture.slice();
@@ -790,6 +806,11 @@ function blendLabel(a: string, b: string): string {
 }
 
 function applyCultureDevelop(G: GameState, c: Colony, rng: Rng): void {
+  if (cultureOn(G)) {
+    if (!c.cultureVec) seedColonyCulture(G, c);
+    applyCultureDevelopVec(G, c);
+    return;
+  }
   if (c.culture.length <= 1 && chance(rng, 0.5)) {
     const foreign = pick(rng, CULTURE_POOL.filter((x) => !c.culture.includes(x)));
     const before = c.culture.slice();
@@ -1818,6 +1839,12 @@ export function cleanup(G: GameState, _rng?: Rng): void {
     strain: (c) => strainOf(c),
     atWar: (c) => !!(G.__warThisTurn && G.__warThisTurn.has(c.id)),
   });
+  tickCulture(G, {
+    colonyLevel,
+    missingBasals: (c) => missingBasals(c).length,
+    strain: (c) => strainOf(c),
+    atWar: (c) => !!(G.__warThisTurn && G.__warThisTurn.has(c.id)),
+  });
   returnIdleBorrowedLines(G);
   crises.sweepCrises(G);
   beltMilestones(G);
@@ -1837,10 +1864,14 @@ function flushFoundings(G: GameState): void {
     pushLog(G, msg, true);
   }
   G.pendingFoundings = [];
+  if (G.ideoEraUnlockedTurn != null && G.turn === G.ideoEraUnlockedTurn + 1) {
+    if (!G.turnAnnouncements.includes("Era axes unlocked")) G.turnAnnouncements.push("Era axes unlocked");
+  }
 }
 
 export function startTurn(G: GameState, rng: Rng): void {
   ensureIdeology(G);
+  ensureCulture(G);
   pushLog(G, `— Turn ${G.turn} —`, true);
   // 0.18.0 (Tiago): the British Commonwealth starts Neutral (rules are applied after createGame)
   if (G.turn === 1 && G.rules && ruleOn(G, "bcNeutral")) {

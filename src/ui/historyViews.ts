@@ -2,7 +2,7 @@
  * 0.21.1 Lineage window (ideology / culture trees) and Cluster graph window (force layout + turn replay).
  * Both read the UI snapshot's event log + relation timeline only (never sim state).
  */
-import { buildLineage, type Lineage, type LineageKind, type LineageSite } from "../lineage.js";
+import { buildLineage, type Lineage, type LineageBeat, type LineageKind, type LineageSite } from "../lineage.js";
 import { ClusterReplay, type ClusterFrame } from "../cluster.js";
 import { flagDesignToSvg, type FlagDesign } from "../flagDesign.js";
 import { svgDataUrl } from "./svgUrl.js";
@@ -41,12 +41,28 @@ export function lineageHtml(snap: UiSnapshot): string {
   const popNode = lineageUi.pop ? L.nodes.find((n) => n.tag === lineageUi.pop) : null;
   if (popNode) pop = `<div class="lin-pop" data-lineage-pop><div class="summary-title">${esc(popNode.tag)} — ${popNode.sites.length} colon${popNode.sites.length === 1 ? "y" : "ies"} <button type="button" data-lineage-pop-close title="Close">×</button></div>
     <div class="lin-pop-list">${popNode.sites.map((s) => `<div>${siteHtml(s, live)} <span class="tags">${esc(s.how)}</span></div>`).join("")}</div></div>`;
-  return `${tabs}${colonyId ? `<div class="tags lin-path">Path of ${esc(sel!.name)}: founding ${lineageUi.kind} → shifts and blends, with turns.</div>` : ""}${pop}${treeHtml(L, live, !!colonyId)}`;
+  const legend = `<div class="lin-legend" data-lineage-legend="1">
+    <span><i class="shift"></i>shift (old → new)</span>
+    <span><i class="blend"></i>blend (both parents)</span>
+    <span><i class="import"></i>import (source → receiver)</span>
+    <span><i class="adopt"></i>adopted along a colony path</span>
+  </div>`;
+  const path = colonyId ? `<div class="tags lin-path">Path of ${esc(sel!.name)}: founding ${lineageUi.kind} → shifts and blends, with turns.</div>` : "";
+  const tl = (colonyId && L.timeline && L.timeline.length)
+    ? `<div class="lin-tl" data-lineage-timeline="1">${L.timeline.map((b) => beatHtml(b)).join("")}</div>`
+    : "";
+  return `${tabs}${legend}${path}${tl}${pop}${treeHtml(L, live, !!colonyId)}`;
+}
+
+function beatHtml(b: LineageBeat): string {
+  const change = b.from && b.from !== b.to ? `${esc(b.from)} → ${esc(b.to)}` : esc(b.to);
+  return `<div class="lin-tl-item"><div class="lin-tl-turn">T${b.turn} <span class="lin-tl-kind">${esc(b.kind)}</span> ${esc(b.how)}</div><div>${change}</div></div>`;
 }
 
 function treeHtml(L: Lineage, live: Set<string>, own: boolean): string {
   const lanes = Math.max(1, ...L.nodes.map((n) => n.lane + 1));
-  const W = PAD_X + lanes * COL_W, H = PAD_Y * 2 + L.turns.length * ROW_H;
+  const maxY = Math.max(0, ...L.nodes.map((n) => n.y), ...(L.gaps ?? []).map((g) => g.y));
+  const W = PAD_X + lanes * COL_W, H = PAD_Y * 2 + (maxY + 1) * ROW_H;
   const pos = new Map(L.nodes.map((n) => [n.tag, { x: PAD_X + n.lane * COL_W, y: PAD_Y + n.y * ROW_H }]));
   const paths = L.edges.map((e) => {
     const a = pos.get(e.from), b = pos.get(e.to);
@@ -54,9 +70,20 @@ function treeHtml(L: Lineage, live: Set<string>, own: boolean): string {
     const x1 = a.x + NODE_W / 2, y1 = a.y + 50, x2 = b.x + NODE_W / 2, y2 = b.y;
     const my = (y1 + y2) / 2;
     const who = e.sites.map((s) => `${s.name} T${s.turn}`).join(", ");
-    return `<path class="lin-edge ${e.kind}" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" data-edge="${esc(e.from)}→${esc(e.to)}"><title>${esc(e.from)} → ${esc(e.to)} (${e.kind}): ${esc(who)}</title></path>`;
+    const label = e.label ?? `${e.from} → ${e.to}`;
+    const midX = (x1 + x2) / 2, midY = (y1 + y2) / 2;
+    const lab = e.kind === "import" && e.label
+      ? `<text class="lin-edge-label" x="${midX.toFixed(1)}" y="${(midY - 4).toFixed(1)}" text-anchor="middle">${esc(e.label)}</text>`
+      : "";
+    return `<path class="lin-edge ${e.kind}" d="M${x1},${y1} C${x1},${my} ${x2},${my} ${x2},${y2}" data-edge="${esc(e.from)}→${esc(e.to)}"><title>${esc(label)} (${e.kind}): ${esc(who)}</title></path>${lab}`;
   }).join("");
-  const axis = L.turns.map((t, i) => Number.isInteger(t) ? `<div class="lin-turn" style="top:${PAD_Y + i * ROW_H + 4}px">T${t}</div>` : "").join("");
+  const axis = L.nodes
+    .map((n) => ({ t: n.first, y: n.y }))
+    .filter((x) => Number.isInteger(x.t))
+    .filter((x, i, a) => a.findIndex((y) => y.t === x.t) === i)
+    .map((x) => `<div class="lin-turn" style="top:${PAD_Y + x.y * ROW_H + 4}px">T${x.t}</div>`)
+    .join("");
+  const gapHtml = (L.gaps ?? []).map((g) => `<div class="lin-gap lin-turn" style="top:${PAD_Y + g.y * ROW_H + 4}px">T${Math.ceil(g.afterTurn) + 1}–T${Math.floor(g.untilTurn) - 1} omitted</div>`).join("");
   const nodes = L.nodes.map((n) => {
     const p = pos.get(n.tag)!;
     const parents = L.edges.filter((e) => e.to === n.tag && e.kind === "blend").map((e) => e.from);
@@ -71,7 +98,7 @@ function treeHtml(L: Lineage, live: Set<string>, own: boolean): string {
   }).join("");
   return `<div class="lin-canvas" data-lineage-tree data-nodes="${L.nodes.length}" data-edges="${L.edges.length}" style="width:${W}px;height:${H}px">
     <svg class="lin-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><marker id="linArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#64748b"/></marker></defs>${paths}</svg>
-    ${axis}${nodes}</div>`;
+    ${axis}${gapHtml}${nodes}</div>`;
 }
 
 // ---------- Cluster graph ----------
