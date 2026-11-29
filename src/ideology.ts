@@ -284,9 +284,19 @@ function unitAway(from: number[], awayFrom: number[]): number[] {
   return d.map((x) => x / n);
 }
 
-export function mixVectors(dst: number[], src: number[], w: number): number[] {
+export function mixVectors(dst: number[], src: number[], w: number, preserveNorm = false): number[] {
   const out = dst.slice();
+  const nDst = Math.sqrt(dst.reduce((s, x) => s + x * x, 0));
+  const nSrc = Math.sqrt(src.reduce((s, x) => s + x * x, 0));
   addToward(out, src, w);
+  if (preserveNorm) {
+    const nOut = Math.sqrt(out.reduce((s, x) => s + x * x, 0));
+    const nKeep = (1 - w) * nDst + w * nSrc;
+    if (nOut > 1e-6 && nKeep > 0) {
+      const s = nKeep / nOut;
+      for (let i = 0; i < out.length; i++) out[i] = out[i]! * s;
+    }
+  }
   return out.map((x) => clamp100(x));
 }
 
@@ -294,7 +304,7 @@ export function applyIdeologyFusion(G: GameState, dest: Colony, srcVec: number[]
   if (!dest.ideo || !ruleOn(G, "ideoFusion")) return;
   const fw = ruleNum(G, "fusionWeight");
   const w = fw * srcLevel / Math.max(1, srcLevel + destLevel);
-  dest.ideo = mixVectors(dest.ideo, srcVec, w);
+  dest.ideo = mixVectors(dest.ideo, srcVec, w, ruleOn(G, "ideoFusionPreserveNorm"));
 }
 
 export function applyAnnexIdeology(G: GameState, victor: Colony, defender: Colony): void {
@@ -304,7 +314,7 @@ export function applyAnnexIdeology(G: GameState, victor: Colony, defender: Colon
   const before = defender.ideology.slice();
   const oldName = defender.ideoName ?? before[0] ?? "";
   if (ruleOn(G, "ideoFusion") && victor.ideo && defender.ideo) {
-    defender.ideo = mixVectors(defender.ideo, victor.ideo, 0.5);
+    defender.ideo = mixVectors(defender.ideo, victor.ideo, 0.5, ruleOn(G, "ideoFusionPreserveNorm"));
   } else if (victor.ideo) {
     defender.ideo = copyVec(victor.ideo);
   }
@@ -442,10 +452,13 @@ export function tickIdeology(
     }
 
     if (fusionOn && diffusion > 0) {
+      const ideoOnly = ruleOn(G, "ideoDiffusionIdeologyOnly");
+      const partners: { key: string; vec: number[] }[] = [];
       const seen = new Set<string>();
       for (const line of c.logisticsLines) {
         const r = line.route;
         if (!r) continue;
+        if (ideoOnly && r.node !== "Ideology") continue;
         let srcVec: number[] | undefined;
         let key: string;
         if (r.sourceKind === "earth") {
@@ -459,8 +472,10 @@ export function tickIdeology(
         }
         if (!srcVec || seen.has(key)) continue;
         seen.add(key);
-        addToward(c.ideo, srcVec, diffusion);
+        partners.push({ key, vec: srcVec });
       }
+      const w = ideoOnly && partners.length ? diffusion / partners.length : diffusion;
+      for (const p of partners) addToward(c.ideo, p.vec, w);
     }
 
     if (dissentOn) {

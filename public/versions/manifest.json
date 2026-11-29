@@ -1,6 +1,13 @@
 {
-  "live": "0.23.0",
+  "live": "0.23.1",
   "versions": [
+    {
+      "version": "0.23.1",
+      "summary": "Ideology centre-collapse hotfix",
+      "available": true,
+      "date": "2026-11-29",
+      "path": "versions/0.23.1/index.html"
+    },
     {
       "version": "0.23.0",
       "summary": "Ideology vectors",
