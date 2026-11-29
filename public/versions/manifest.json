@@ -1,6 +1,13 @@
 {
-  "live": "0.23.1",
+  "live": "0.23.2",
   "versions": [
+    {
+      "version": "0.23.2",
+      "summary": "Overton window, era axes, camp axis",
+      "available": true,
+      "date": "2026-11-29",
+      "path": "versions/0.23.2/index.html"
+    },
     {
       "version": "0.23.1",
       "summary": "Ideology centre-collapse hotfix",

@@ -6,7 +6,7 @@ export const AXIS_IDS = [
 export type AxisId = typeof AXIS_IDS[number];
 export const AXIS_COUNT = 12;
 
-export interface AxisDef { id: AxisId; name: string; left: string; right: string; flip: boolean }
+export interface AxisDef { id: string; name: string; left: string; right: string; flip: boolean }
 /** flip: INDEX/tool sign is opposite the HTML right-hand label. Flip only when drawing. */
 export const AXES: AxisDef[] = [
   { id: "structure", name: "Structure", left: "Federal", right: "Unitary", flip: true },
@@ -427,3 +427,20 @@ for (const f of IDEO_FAMILIES) {
   for (const n of Object.keys(f.keep)) FAMILY_BY_BASE[n] = f;
 }
 
+
+/** Era 1–3 axes (0.23.2). Naming modifiers match Tiago's HTML tool. Core INDEX distance stays 12-axis. */
+export const ERA_AXES: AxisDef[] = [
+  { id: "substrate", name: "Substrate", left: "Biological", right: "Digital", flip: false },
+  { id: "identity", name: "Identity Boundary", left: "Strict Human", right: "Merger/Uplift", flip: false },
+  { id: "reproduction", name: "Reproduction", left: "Antinatalist", right: "Maximising", flip: false },
+  { id: "temporal", name: "Temporal Orientation", left: "Restorationist", right: "Deep-time Accel", flip: false },
+  { id: "scale", name: "Scale of Agency", left: "Individual", right: "Hive/Cosmic", flip: false },
+  { id: "symbiosis", name: "Conflict vs Symbiosis", left: "Competitive", right: "Symbiotic", flip: false },
+  { id: "reality", name: "Reality Stance", left: "Correspondence", right: "Simulationist", flip: false },
+];
+export const ERA_AXIS_IDS = ["substrate", "identity", "reproduction", "temporal", "scale", "symbiosis", "reality"] as const;
+export const ERA_OF_AXIS = [1, 1, 1, 2, 2, 3, 3];
+export const TOTAL_AXES = 19;
+
+export const WEST_BLOC_NAMES = ["United States", "SpaceX", "European Union", "British Commonwealth"] as const;
+export const EAST_BLOC_NAMES = ["China", "Corporate China", "Russian Federation"] as const;

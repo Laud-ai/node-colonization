@@ -5,8 +5,13 @@ import { mixVectors } from "../src/ideology.js";
 
 const CENTRE = /Pragmatism|Radical Centrism|Centrism/;
 
+const OFF0232 = {
+  ideoOverton: false, ideoEraAxes: false, ideoAllianceAxis: false,
+  ideoGradedMisalign: false, ideoAffinityCosine: false,
+};
+
 function t100(seed: number, rules: Record<string, number | boolean> = {}) {
-  const s = GameSession.create(seed, { rules });
+  const s = GameSession.create(seed, { rules: { ...OFF0232, ...rules } });
   s.simulateTurns(100);
   const cols = s.state.colonies.filter((c) => c.ideo);
   const names = new Map<string, number>();

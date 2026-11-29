@@ -95,6 +95,7 @@ export interface ColonySnap {
   /** 0.23.0 vector fields (absent when ideologyVectors is off). */
   ideo?: number[]; ideoName?: string; ideoBase?: string; religion?: string; religionRite?: string;
   patronIdeo?: number[]; patronIdeoName?: string;
+  overtonLo?: number[]; overtonHi?: number[]; ideoStability?: number; ideoOutside?: boolean; ideoEra?: number;
   acted: boolean; rp: number; level: number; strain: number; logiAvail: number; logiCap: number;
   occupied: number; isActing: boolean; nodes: NodeRow[]; summary: NodeSummary; lines: LineSnap[];
   fervor: number; liegeId: string | null; independent: boolean; canFoundIndependent: boolean;
@@ -349,6 +350,8 @@ function snapColony(G: GameState, c: Colony, actingId: string | null): ColonySna
     patronIdeo: (G.blocs.find((b) => b.name === c.patron)?.ideo?.slice()
       ?? (c.patron === "Independent" ? c.ideoOrigin?.slice() : undefined)),
     patronIdeoName: G.blocs.find((b) => b.name === c.patron)?.ideoName,
+    overtonLo: G.overtonLo?.slice(), overtonHi: G.overtonHi?.slice(),
+    ideoStability: c.ideoStability, ideoOutside: c.ideoOutside, ideoEra: G.ideoEra,
     acted: c.acted, rp: rp(c, G.bodyTF), level: colonyLevel(c),
     strain: strainOf(c), logiAvail: logiAvail(c), logiCap: logiCap(c),
     occupied: occupiedLineCount(c), isActing: actingId === c.id,

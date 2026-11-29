@@ -176,6 +176,9 @@ export interface Colony {
   /** Origin / last-patron vector for dissent memory after independence. */
   ideoOrigin?: number[];
   ideoDissentUntil?: number;
+  /** 0.23.2 Overton stability 0..1 and whether any axis sits outside the solar band. */
+  ideoStability?: number;
+  ideoOutside?: boolean;
   specialty: NodeType;
   requires: NodeType;
   developed: Record<NodeType, number>;
@@ -275,6 +278,14 @@ export interface GameState {
   lastRefugeeFoundTurn?: number;
   /** 0.9.4+ lobby rule flags (see rules.ts). */
   rules?: Record<string, number | boolean>;
+  /** 0.23.2 unlocked era (0 = core 12 axes only). */
+  ideoEra?: number;
+  /** 0.23.2 current Overton percentile edges and per-axis band (raw convention). */
+  overtonPLow?: number;
+  overtonPHigh?: number;
+  overtonLo?: number[];
+  overtonHi?: number[];
+  overtonMedian?: number[];
   /** L7 last Earth overturn turn. */
   lastOverturnTurn?: number;
   /** 0.21.0 colonization pressure meter per Earth bloc (rule `colonizationWaves`). */

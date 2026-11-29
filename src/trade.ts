@@ -5,6 +5,8 @@ import type { Alliance, Body, Colony, EarthBloc, GameState, LogisticsLine, NodeT
 import { extras, missingDepsOf, strainedNodes } from "./nodes.js";
 import { BASAL_NODES, isIndependent, sameBloc } from "./l3.js";
 import { solarBlocParamsOf } from "./nation.js";
+import { ideologyCampVector } from "./ideology.js";
+import { ruleNum, ruleOn } from "./rules.js";
 
 export type TradeSourceLike =
   | { kind: "earth"; bloc: EarthBloc; node: NodeType; slotIndex: number }
@@ -344,7 +346,9 @@ export function evaluateAllianceShifts(
 
     for (const c of subjects) {
       const ideoTags = [...c.ideology, ...c.ideologyImported];
-      const iCamp = ideologyCamp(ideoTags);
+      const iCamp = (G.rules && ruleOn(G, "ideoAllianceAxis") && c.ideo)
+        ? ideologyCampVector(c.ideo, ruleNum(G, "campThreshold"))
+        : ideologyCamp(ideoTags);
       const cCamp = cultureCamp(c.culture);
       const homeIdeo = ideologies[bloc.name];
       const homeCult = cultures[bloc.name];
@@ -407,7 +411,9 @@ export function evaluateAllianceShifts(
     } else if (prev === "Neutral") {
       let w = 0, e = 0;
       for (const c of subjects) {
-        const camp = ideologyCamp([...c.ideology, ...c.ideologyImported]);
+        const camp = (G.rules && ruleOn(G, "ideoAllianceAxis") && c.ideo)
+          ? ideologyCampVector(c.ideo, ruleNum(G, "campThreshold"))
+          : ideologyCamp([...c.ideology, ...c.ideologyImported]);
         const cc = cultureCamp(c.culture);
         if (camp === "West" || cc === "West") w += 1;
         if (camp === "East" || cc === "East") e += 1;

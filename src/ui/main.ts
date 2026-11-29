@@ -620,9 +620,9 @@ function renderDetail(snap: UiSnapshot): void {
     <div class="summary-group ideology"><div class="summary-title">Ideology</div>
       <div class="summary-items">${ideoChips || '<span class="tags">—</span>'}${importedChips ? ` <span class="tags">imported:</span> ${importedChips}` : ""}${developNote}</div>
       ${sel.ideo ? `<div class="ideo-radar" data-ideo-radar="1">
-        ${ideologyRadarSvg(sel.ideo, sel.patronIdeo)}
+        ${ideologyRadarSvg(sel.ideo, sel.patronIdeo, 280, sel.overtonLo && sel.overtonHi ? { lo: sel.overtonLo, hi: sel.overtonHi } : null)}
         <div class="ideo-legend">Gold: this colony${sel.patronIdeo ? " · dashed: patron" : ""}</div>
-        <div class="ideo-meta">${sel.religion ? `Religion: ${esc(sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""} · ` : ""}${sel.ideoName && sel.ideoName !== sel.ideology[0] ? `Tool name: ${esc(sel.ideoName)}` : ""}</div>
+        <div class="ideo-meta">${sel.religion ? `Religion: ${esc(sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""} · ` : ""}${sel.ideoName && sel.ideoName !== sel.ideology[0] ? `Tool name: ${esc(sel.ideoName)}` : ""}${sel.ideoStability != null ? ` · S ${sel.ideoStability.toFixed(2)}${sel.ideoOutside ? " (outside window)" : ""}` : ""}${sel.ideoEra ? ` · era ${sel.ideoEra}` : ""}</div>
       </div>` : ""}
     </div>
     <div class="summary-group culture"><div class="summary-title">Culture</div>

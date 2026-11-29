@@ -1,4 +1,5 @@
-import { inheritIdeology, officialPatronBase, onRevolutionIdeology } from "./ideology.js";
+import { dist, inheritIdeology, officialPatronBase, officialPatronVector, onRevolutionIdeology } from "./ideology.js";
+import { ruleNum, ruleOn } from "./rules.js";
 import { extraFervor } from "./fervorHooks.js";
 /**
  * L3 — Fervor ledger, revolution, Independent founding, Trojan send.
@@ -253,7 +254,14 @@ export function fervorWithoutIdeology(G: GameState, c: Colony): number {
   if (isIndependent(c)) return 0;
   const P = fervorParamsOf(G);
   let s = computeFervorLedger(G, c);
-  if (ideologyMisalignedWithPatron(c)) s -= P.wIdeologyMisalign;
+  if (G.rules && ruleOn(G, "ideoGradedMisalign") && c.ideo) {
+    const pv = officialPatronVector(c.patron);
+    if (pv) {
+      const t = Math.min(1.5, dist(c.ideo, pv) / 80);
+      s -= P.wIdeologyMisalign * Math.min(t, 1.5);
+      s += P.wIdeologyAlign * (1 - Math.min(t, 1));
+    }
+  } else if (ideologyMisalignedWithPatron(c)) s -= P.wIdeologyMisalign;
   else s += P.wIdeologyAlign;
   return s;
 }
@@ -512,7 +520,13 @@ export function computeFervorLedger(G: GameState, c: Colony): number {
   s += basalTerm;
 
   if (cultureMisalignedWithPatron(c)) s += P.wCultureMisalign;
-  if (ideologyMisalignedWithPatron(c)) s += P.wIdeologyMisalign;
+  if (G.rules && ruleOn(G, "ideoGradedMisalign") && c.ideo) {
+    const pv = officialPatronVector(c.patron);
+    if (pv && !isIndependent(c)) {
+      const t = Math.min(1.5, dist(c.ideo, pv) / 80);
+      s += P.wIdeologyMisalign * t;
+    } else if (ideologyMisalignedWithPatron(c)) s += P.wIdeologyMisalign;
+  } else if (ideologyMisalignedWithPatron(c)) s += P.wIdeologyMisalign;
 
   const myRp = rp(c, G.bodyTF);
   if (myRp <= P.lowRpAtOrBelow) s += P.wLowRp;
@@ -531,7 +545,13 @@ export function computeFervorLedger(G: GameState, c: Colony): number {
   if (P.wSolarHegemony && hasSolarHegemonyPressure(G, c, P)) s += P.wSolarHegemony;
 
   if (!cultureMisalignedWithPatron(c)) s -= P.wCultureAlign;
-  if (!ideologyMisalignedWithPatron(c)) s -= P.wIdeologyAlign;
+  if (G.rules && ruleOn(G, "ideoGradedMisalign") && c.ideo) {
+    const pv = officialPatronVector(c.patron);
+    if (pv && !isIndependent(c)) {
+      const t = Math.min(1, dist(c.ideo, pv) / 80);
+      s -= P.wIdeologyAlign * (1 - t);
+    } else if (!ideologyMisalignedWithPatron(c)) s -= P.wIdeologyAlign;
+  } else if (!ideologyMisalignedWithPatron(c)) s -= P.wIdeologyAlign;
   if (hasActiveBlocOrLiegeTrade(G, c)) s -= P.wBlocTrade;
   if (hasActiveConsentingColonyTrade(G, c)) s -= P.wConsentingTrade;
   if (myRp >= P.highRpAtOrAbove) s -= P.wHighRp;

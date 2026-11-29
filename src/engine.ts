@@ -3,7 +3,7 @@ import * as crises from "./crises.js";
 import { colonizationPhase, tryDaughterAction } from "./colonize.js";
 import { endTurnEvents, recordIdentity } from "./events.js";
 import {
-  afterIdeologyChange, applyIdeologyFusion, ensureIdeology, ideologyVectorsOn,
+  afterIdeologyChange, applyIdeologyFusion, cosine, ensureIdeology, ideologyVectorsOn,
   seedColonyIdeology, startIdeologyEpisode, tickIdeology,
 } from "./ideology.js";
 import { ruleNum, ruleOn } from "./rules.js";
@@ -635,10 +635,14 @@ export function socialAffinity(G: GameState, a: Colony, b: Colony): number {
     if (aA && bA && aA === bA) score += 1;
   }
   if (a.culture.some((t) => b.culture.includes(t))) score += 1;
-  const ideoA = new Set([...a.ideology, ...a.ideologyImported]);
-  const ideoB = new Set([...b.ideology, ...b.ideologyImported]);
-  for (const tag of ideoA) {
-    if (ideoB.has(tag)) { score += 1; break; }
+  if (G.rules && ruleOn(G, "ideoAffinityCosine") && a.ideo && b.ideo) {
+    if (cosine(a.ideo, b.ideo) >= ruleNum(G, "affinityCosine")) score += 1;
+  } else {
+    const ideoA = new Set([...a.ideology, ...a.ideologyImported]);
+    const ideoB = new Set([...b.ideology, ...b.ideologyImported]);
+    for (const tag of ideoA) {
+      if (ideoB.has(tag)) { score += 1; break; }
+    }
   }
   return score;
 }
@@ -1807,7 +1811,13 @@ function beltMilestones(G: GameState): void {
 }
 
 export function cleanup(G: GameState, _rng?: Rng): void {
-  tickIdeology(G, { colonyLevel, fervorWithoutIdeology: (c) => fervorWithoutIdeology(G, c) });
+  tickIdeology(G, {
+    colonyLevel,
+    fervorWithoutIdeology: (c) => fervorWithoutIdeology(G, c),
+    missingBasals: (c) => missingBasals(c).length,
+    strain: (c) => strainOf(c),
+    atWar: (c) => !!(G.__warThisTurn && G.__warThisTurn.has(c.id)),
+  });
   returnIdleBorrowedLines(G);
   crises.sweepCrises(G);
   beltMilestones(G);
