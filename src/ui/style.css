@@ -1003,3 +1003,13 @@ th {
 .ideo-radar-svg .ideo-overton-hi { stroke-opacity: 0.95; stroke-width: 1.2; }
 .ideo-radar-svg .ideo-overton-lo { stroke-opacity: 0.75; stroke-width: 1; }
 .lin-fit { position: relative; overflow: hidden; }
+/* 0.24.1 culture dynamics */
+.lin-badge { display: inline-block; font-size: 9px; font-weight: 600; line-height: 12px; padding: 0 4px; margin-right: 4px; border-radius: 3px; vertical-align: 1px; }
+.lin-badge.creole { background: #4c1d95; color: #ede9fe; }
+.lin-badge.people { background: #065f46; color: #d1fae5; }
+.lin-node.marked { border-left-color: #f59e0b; }
+.cult-badge { font-size: 10px; padding: 0 4px; border-radius: 3px; }
+.cult-badge.creole { background: #4c1d95; color: #ede9fe; }
+.cult-badge.revival { background: #7c2d12; color: #ffedd5; }
+.history li[data-ev-tags~="new-people"], .history li[data-ev-tags~="creole"] { color: #c4b5fd; }
+.history li[data-ev-tags~="dialect"], .history li[data-ev-tags~="assimilation"], .history li[data-ev-tags~="revival"] { color: #fcd34d; }

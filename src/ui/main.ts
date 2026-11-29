@@ -529,7 +529,7 @@ function renderHistory(snap: UiSnapshot): string {
   return `<div class="history" data-history>${eras.map((era) => `
     <section class="history-era" data-era>
       <h4>${esc(era.title)} <span class="tags">T${era.from}${era.to !== era.from ? `–T${era.to}` : ""}</span></h4>
-      ${era.entries.length ? `<ol>${era.entries.map((e) => `<li data-ev="${esc(e.type)}"><span class="history-turn">T${e.turn}</span> ${esc(e.text)}</li>`).join("")}</ol>`
+      ${era.entries.length ? `<ol>${era.entries.map((e) => `<li data-ev="${esc(e.type)}"${e.tags?.length ? ` data-ev-tags="${esc(e.tags.join(" "))}"` : ""}><span class="history-turn">T${e.turn}</span> ${esc(e.text)}</li>`).join("")}</ol>`
         : `<div class="tags">Quiet years.</div>`}
     </section>`).join("")}</div>`;
 }
@@ -628,7 +628,7 @@ function renderDetail(snap: UiSnapshot): void {
     <div class="summary-group culture"><div class="summary-title">Culture</div>
       <div class="summary-items">${cultChips || '<span class="tags">—</span>'}</div>
       ${sel.cultureVec ? `<div class="cult-panel" data-cult-panel="1">
-        ${sel.language || sel.religion || sel.cultureNearest ? `<div class="ideo-meta">${sel.language ? `Language: ${esc(sel.language)}` : ""}${sel.religion ? ` · Religion: ${esc(sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""}` : ""}${sel.cultureNearest ? ` · nearest Earth: ${esc(sel.cultureNearest)}` : ""}</div>` : ""}
+        ${sel.language || sel.religion || sel.cultureNearest ? `<div class="ideo-meta">${sel.language ? `Language: ${esc(sel.language)}${sel.dialectOf ? ` <span class="tags" data-cult-dialect>(dialect of ${esc(sel.dialectOf)})</span>` : ""}` : ""}${sel.creole ? ` · <span class="cult-badge creole" data-cult-creole>creole</span>` : ""}${sel.revivalist ? ` · <span class="cult-badge revival" data-cult-revivalist>Revivalist</span>` : ""}${sel.assimRuler ? ` · <span class="tags" data-cult-assim>assimilating under ${esc(sel.assimRuler)}</span>` : ""}${sel.religion ? ` · Religion: ${esc(sel.religionName ?? sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""}` : ""}${sel.cultureNearest ? ` · nearest Earth: ${esc(sel.cultureNearest)}` : ""}</div>` : ""}
         ${sel.heritage ? `<div class="cult-heritage" title="Heritage mix">${Object.entries(sel.heritage).sort((a,b)=>b[1]-a[1]).map(([k,v]) => `<span class="cult-her-item"><span class="cult-her-bar" style="width:${Math.round(v*100)}%"></span><span class="cult-her-label">${esc(k)} ${Math.round(v*100)}%</span></span>`).join("")}</div>` : ""}
         ${cultureRadarSvg(sel.cultureVec, 260)}
       </div>` : ""}

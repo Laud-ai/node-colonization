@@ -179,7 +179,7 @@ export function endTurnEvents(G: GameState): void {
 }
 
 // --- History (template chronicle, no AI text) ---
-export interface HistoryEntry { turn: number; type: GameEventType; text: string }
+export interface HistoryEntry { turn: number; type: GameEventType; text: string; tags?: string[] }
 export interface HistoryEra { title: string; from: number; to: number; patron: string; ideology: string; entries: HistoryEntry[] }
 
 /** Colony-perspective sentence for an event (templates only). */
@@ -212,6 +212,8 @@ function chronicleText(e: GameEvent, id: string): string {
     case "independence": return `Leaves ${String(e.before?.patron)} and stands Independent.`;
     case "patronChange": return tag("overturn") ? `Overturn: the solar hegemon takes over${e.after?.patron ? ` (${String(e.after.patron)})` : ""}.` : `Passes from ${String(e.before?.patron)} to ${String(e.after?.patron)}.`;
     case "ideology": case "culture": {
+      // 0.24.1 culture dynamics events carry their own sentence
+      if (e.type === "culture" && i === 0 && e.text && ["new-people", "assimilation", "dialect", "revival", "language", "religion"].some(tag)) return e.text;
       const a = (e.after?.[e.type] as string[] | undefined) ?? [];
       if (i > 0) return `Its ${e.type} spreads to ${other(0)}.`;
       if (tag("blend")) return `${e.type === "ideology" ? "Ideology" : "Culture"} blends into ${a.join(" / ")} (from ${(e.parents ?? []).join(" + ")}).`;
@@ -247,7 +249,7 @@ export function colonyHistory(G: GameState, id: string): HistoryEra[] {
   for (const e of ev) {
     const era = [...eras].reverse().find((r) => r.from <= e.turn) ?? eras[0];
     if (!era) continue;
-    era.entries.push({ turn: e.turn, type: e.type, text: chronicleText(e, id) });
+    era.entries.push({ turn: e.turn, type: e.type, text: chronicleText(e, id), ...(e.tags?.length ? { tags: e.tags.slice() } : {}) });
   }
   return eras;
 }

@@ -186,6 +186,20 @@ export interface Colony {
   cultureCoined?: boolean;
   cultureOrigin?: number[];
   cultProsperStreak?: number;
+  /** 0.24.1 culture dynamics: founding heritage origin, creole, dialect, revival, coupling carries. */
+  heritageOrigin?: string;
+  ethnoTurn?: number;
+  creole?: string;
+  creolePair?: string;
+  creoleStreak?: number;
+  langIso?: number;
+  dialectOf?: string;
+  revivalistUntil?: number;
+  lastRevivalTurn?: number;
+  religionName?: string;
+  assimRuler?: string;
+  cultIdeoCarry?: number[];
+  ideoCultCarry?: number[];
   /** Origin / last-patron vector for dissent memory after independence. */
   ideoOrigin?: number[];
   ideoDissentUntil?: number;
@@ -295,6 +309,8 @@ export interface GameState {
   ideoEra?: number;
   /** Turn era 1 unlocked (0.24.0 banner / history). */
   ideoEraUnlockedTurn?: number;
+  /** 0.24.1 creole cultures formed this game (key = creole name). */
+  creoles?: Record<string, { parents: [string, string]; language: string; religion: string; body: string; turn: number; colonyId: string }>;
   /** 0.23.2 current Overton percentile edges and per-axis band (raw convention). */
   overtonPLow?: number;
   overtonPHigh?: number;

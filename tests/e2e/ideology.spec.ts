@@ -114,3 +114,36 @@ test("0.24.0.1 radar Overton edges + lineage gaps/narrow reflow screenshots", as
   expect(narrowW).toBeLessThanOrEqual(wideW);
   await lin.screenshot({ path: path.join(dir, "lineage-02401-narrow.png") });
 });
+
+test("0.24.1 culture dynamics: creole blend node in Lineage, dynamics in History", async ({ page, browserName }) => {
+  test.setTimeout(240_000);
+  const dir = path.resolve(browserName === "firefox" ? "out/smoke/firefox" : "out/smoke");
+  fs.mkdirSync(dir, { recursive: true });
+  await page.setViewportSize({ width: 1400, height: 950 });
+  await page.goto("/");
+  await useDockedLayout(page);
+  await page.locator('[data-setup-tab="rules"]').click();
+  for (const id of ["cultureAssimilation", "cultureCreole", "cultureDialect", "cultureRevival", "cultureIdeologyLink", "ethnoStable"]) {
+    await expect(page.locator(`[data-rule="${id}"]`)).toBeChecked();
+  }
+  await page.locator("#setupSeed").fill("7");
+  await page.locator("#btnBeginSim").click();
+  await expect(page.locator("#playScreen")).toBeVisible();
+  for (let i = 0; i < 4; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }
+  await page.locator('[data-restore="lineage"]').click();
+  const lin = page.locator('.win[data-win="lineage"]');
+  await lin.locator('[data-lineage-kind="culture"]').click();
+  await expect(lin.locator("[data-lineage-legend] .lin-badge.creole")).toBeVisible();
+  const creole = lin.locator('.lin-node:has([data-lineage-mark="creole"])').first();
+  await expect(creole).toBeVisible({ timeout: 20_000 });
+  await expect(creole).toHaveClass(/blend/);
+  await creole.scrollIntoViewIfNeeded();
+  await lin.screenshot({ path: path.join(dir, "lineage-0241-creole.png") });
+  await creole.locator("[data-select-colony]").first().click();
+  await expect(page.locator("[data-cult-creole]")).toBeVisible({ timeout: 20_000 });
+  await page.locator(".summary-group.culture").first().screenshot({ path: path.join(dir, "culture-panel-0241.png") }).catch(() => {});
+  await page.locator('[data-detail-tab="history"]').first().click();
+  await expect(page.locator('li[data-ev-tags~="new-people"]').first()).toBeVisible();
+  await page.locator('li[data-ev-tags~="new-people"]').first().scrollIntoViewIfNeeded();
+  await page.locator("#detail").screenshot({ path: path.join(dir, "history-0241-creole.png") });
+});

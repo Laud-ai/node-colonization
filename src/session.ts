@@ -1,3 +1,4 @@
+import { foreignRuler } from "./cultureDynamics.js";
 import { applyRules, ruleNum, ruleOn, type Rules } from "./rules.js";
 import { colonyHistory, type HistoryEra } from "./events.js";
 import type { GameEvent, TurnSnapshot } from "./types.js";
@@ -96,6 +97,7 @@ export interface ColonySnap {
   ideo?: number[]; ideoName?: string; ideoBase?: string; religion?: string; religionRite?: string;
   patronIdeo?: number[]; patronIdeoName?: string;
   cultureVec?: number[]; cultureName?: string; cultureNearest?: string; language?: string; heritage?: Record<string, number>; showEraAxes?: boolean;
+  dialectOf?: string; creole?: string; revivalist?: boolean; assimRuler?: string; religionName?: string;
   overtonLo?: number[]; overtonHi?: number[]; ideoStability?: number; ideoOutside?: boolean; ideoEra?: number;
   acted: boolean; rp: number; level: number; strain: number; logiAvail: number; logiCap: number;
   occupied: number; isActing: boolean; nodes: NodeRow[]; summary: NodeSummary; lines: LineSnap[];
@@ -353,6 +355,8 @@ function snapColony(G: GameState, c: Colony, actingId: string | null): ColonySna
     patronIdeoName: G.blocs.find((b) => b.name === c.patron)?.ideoName,
     cultureVec: c.cultureVec?.slice(), cultureName: c.cultureName, cultureNearest: c.cultureNearest,
     language: c.language, heritage: c.heritage ? { ...c.heritage } : undefined,
+    dialectOf: c.dialectOf, creole: c.creole && (c.heritage?.[c.creole] ?? 0) > 0 ? c.creole : undefined, revivalist: (c.revivalistUntil ?? -1) >= G.turn,
+    assimRuler: c.assimRuler && foreignRulerName(G, c) ? c.assimRuler : undefined, religionName: c.religionName,
     showEraAxes: !!G.rules && ruleOn(G, "ideoEraRadar"),
     overtonLo: G.overtonLo?.slice(), overtonHi: G.overtonHi?.slice(),
     ideoStability: c.ideoStability, ideoOutside: c.ideoOutside, ideoEra: G.ideoEra,
@@ -761,3 +765,5 @@ export {
   solarVariantKnobLine,
 } from "./solarBlocVariants.js";
 export type { SolarBlocVariant } from "./solarBlocVariants.js";
+
+function foreignRulerName(G: GameState, c: Colony): string | undefined { return foreignRuler(G, c)?.who; }

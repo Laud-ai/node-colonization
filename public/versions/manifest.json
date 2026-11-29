@@ -1,6 +1,13 @@
 {
-  "live": "0.24.0.1",
+  "live": "0.24.1",
   "versions": [
+    {
+      "version": "0.24.1",
+      "summary": "Culture dynamics: assimilation, creoles, dialects, revival, culture↔ideology",
+      "available": true,
+      "date": "2026-11-29",
+      "path": "versions/0.24.1/index.html"
+    },
     {
       "version": "0.24.0.1",
       "summary": "Lineage and radar polish, Void and ethnogenesis tune",

@@ -91,6 +91,7 @@ import {
   DEFAULT_INDEPENDENCE_THRESHOLD, INVADE_DESTROY_PRIORITY, annexColony,
   SURVIVAL_RESOURCES, survivalShortfall,
 } from "./l4.js";
+import { tickCultureDynamics, cultureRevivalOnDevelop } from "./cultureDynamics.js";
 
 export const TIER: Record<string, number> = {
   "United States": 5, China: 5, SpaceX: 5, "Corporate China": 5,
@@ -809,6 +810,7 @@ function applyCultureDevelop(G: GameState, c: Colony, rng: Rng): void {
   if (cultureOn(G)) {
     if (!c.cultureVec) seedColonyCulture(G, c);
     applyCultureDevelopVec(G, c);
+    cultureRevivalOnDevelop(G, c);
     return;
   }
   if (c.culture.length <= 1 && chance(rng, 0.5)) {
@@ -1845,6 +1847,7 @@ export function cleanup(G: GameState, _rng?: Rng): void {
     strain: (c) => strainOf(c),
     atWar: (c) => !!(G.__warThisTurn && G.__warThisTurn.has(c.id)),
   });
+  tickCultureDynamics(G); // 0.24.1 assimilation / creoles / dialects / culture↔ideology
   returnIdleBorrowedLines(G);
   crises.sweepCrises(G);
   beltMilestones(G);

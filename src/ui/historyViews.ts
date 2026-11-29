@@ -60,6 +60,7 @@ export function lineageHtml(snap: UiSnapshot, availW?: number): string {
     <span><i class="blend"></i>blend (both parents)</span>
     <span><i class="import"></i>import (source → receiver)</span>
     <span><i class="adopt"></i>adopted along a colony path</span>
+    ${lineageUi.kind === "culture" ? `<span><b class="lin-badge creole">creole</b> two heritages fused</span><span><b class="lin-badge people">new people</b> ethnogenesis</span>` : ""}
   </div>`;
   const path = colonyId ? `<div class="tags lin-path">Path of ${esc(sel!.name)}: founding ${lineageUi.kind} → shifts and blends, with turns.</div>` : "";
   const tl = (colonyId && L.timeline && L.timeline.length)
@@ -105,9 +106,11 @@ function treeHtml(L: Lineage, live: Set<string>, own: boolean, availW?: number):
     const shown = own ? n.sites.map((s) => siteHtml(s, live, true)).join(" · ") : n.sites.slice(0, SHOW).map((s) => siteHtml(s, live)).join(" ");
     const more = !own && n.sites.length > SHOW
       ? `<button type="button" class="lin-more" data-lineage-more="${esc(n.tag)}" title="${esc(n.sites.map((s) => `${s.name} T${s.turn}`).join(", "))}">+${n.sites.length - SHOW}</button>` : "";
-    return `<div class="lin-node${parents.length ? " blend" : ""}" data-lineage-node="${esc(n.tag)}" style="left:${p.x}px;top:${p.y}px;width:${NODE_W}px"${NODE_W < 158 ? " data-narrow" : ""}
+    const marks = n.marks ?? [];
+    const badge = marks.includes("creole") ? `<span class="lin-badge creole" data-lineage-mark="creole">creole</span>` : marks.includes("new-people") ? `<span class="lin-badge people" data-lineage-mark="new-people">new people</span>` : "";
+    return `<div class="lin-node${parents.length ? " blend" : ""}${marks.length ? " marked" : ""}" data-lineage-node="${esc(n.tag)}" style="left:${p.x}px;top:${p.y}px;width:${NODE_W}px"${NODE_W < 158 ? " data-narrow" : ""}
       title="${esc(n.tag)}${parents.length ? ` = ${esc(parents.join(" + "))}` : ""}">
-      <div class="lin-tag">${more}${esc(n.tag)}</div>
+      <div class="lin-tag">${more}${badge}${esc(n.tag)}</div>
       ${parents.length ? `<div class="lin-parents tags">${parents.map(esc).join(" + ")}</div>` : ""}
       <div class="lin-sites">${shown}</div></div>`;
   }).join("");

@@ -12,6 +12,8 @@ export interface LineageSite { colonyId: string; name: string; turn: number; how
 export interface LineageNode {
   tag: string; first: number; sites: LineageSite[]; x: number; y: number; lane: number;
   bloc?: string;
+  /** 0.24.1: "creole" (blend of two heritages) / "new-people" (ethnogenesis or creole). */
+  marks?: string[];
 }
 export interface LineageEdge {
   from: string; to: string; kind: LineageEdgeKind; sites: LineageSite[]; first: number;
@@ -28,7 +30,7 @@ export interface Lineage {
 }
 export interface LineageSource { events?: GameEvent[]; timeline?: TurnSnapshot[] }
 
-const HOW: Record<string, string> = { blend: "blend", overwrite: "overwrite", shift: "shift", import: "import", develop: "develop", ethnogenesis: "ethnogenesis", modifier: "shift" };
+const HOW: Record<string, string> = { creole: "blend", blend: "blend", overwrite: "overwrite", shift: "shift", import: "import", develop: "develop", ethnogenesis: "ethnogenesis", modifier: "shift" };
 
 export function buildLineage(src: LineageSource, kind: LineageKind, colonyId: string | null = null): Lineage {
   const nodes = new Map<string, LineageNode>();
@@ -78,10 +80,19 @@ export function buildLineage(src: LineageSource, kind: LineageKind, colonyId: st
     const importLabel = how === "import" && srcName ? `${srcName} → ${name}` : undefined;
     const s = (t: string): LineageSite => ({ colonyId: id, name, turn: ev.turn, how });
 
+    const mark = (tag: string | undefined) => {
+      if (!tag) return;
+      const n = nodes.get(tag);
+      if (!n) return;
+      const m = (n.marks ??= []);
+      if ((ev.tags ?? []).includes("creole") && !m.includes("creole")) m.push("creole");
+      if (((ev.tags ?? []).includes("creole") || (ev.tags ?? []).includes("ethnogenesis")) && !m.includes("new-people")) m.push("new-people");
+    };
     if (how === "blend") {
       const result = added[0] ?? after[0];
       if (result) {
         site(result, s(result), founderBloc.get(id));
+        mark(result);
         for (const p of ev.parents ?? []) {
           site(p, { ...s(p), how: "parent" }, founderBloc.get(id));
           edge(p, result, "blend", s(result));
@@ -91,6 +102,7 @@ export function buildLineage(src: LineageSource, kind: LineageKind, colonyId: st
     }
 
     for (const t of added) site(t, s(t), founderBloc.get(id));
+    if ((ev.tags ?? []).includes("ethnogenesis")) mark(added[0] ?? after[0]);
 
     if (how === "import") {
       const imported = ev.parents?.[0] ?? added[0];

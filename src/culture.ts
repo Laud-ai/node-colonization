@@ -166,10 +166,15 @@ function minorityLabels(h: Record<string, number>, lead: string): string[] {
     .map(([k]) => k);
 }
 
-function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "blend" | "import" | "develop" = "shift", extraParents: string[] = [], source?: { colony?: Colony; bloc?: string }): void {
+export function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "blend" | "import" | "develop" = "shift", extraParents: string[] = [], source?: { colony?: Colony; bloc?: string }): void {
   if (!c.cultureVec) return;
   const dist = ethnoDistOf(G);
-  const parts = nameCultureParts(c.cultureVec, dist, c.body, c.heritage);
+  let raw = nameCultureParts(c.cultureVec, dist, c.body, c.heritage);
+  // 0.24.1 (ethnoStable): hysteresis — a coined people stays coined until it is back within 0.8× the threshold
+  if (!raw.coined && c.cultureCoined && G.rules && ruleOn(G, "ethnoStable") && raw.dist !== undefined && raw.dist > dist * 0.8) {
+    raw = nameCultureParts(c.cultureVec, 0, c.body, c.heritage);
+  }
+  const parts = creoleName(G, c, raw);
   const lead = dominantHeritage(c.cultureVec ? c.heritage : undefined) ?? parts.name;
   const tags = [parts.name, ...minorityLabels(c.heritage ?? {}, lead)];
   const before = c.culture.slice();
@@ -182,7 +187,9 @@ function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "blend" |
   if (langSrc) c.language = c.language ?? ORIGIN_META[langSrc]?.language ?? langSrc;
   if (before.join("|") !== tags.join("|")) {
     recordIdentity(G, c, "culture", before, [renameTag, ...(parts.coined && !wasCoined ? ["ethnogenesis"] : [])], extraParents.length ? extraParents : (before[0] ? [before[0]] : []), source);
-    if (parts.coined && !wasCoined && ruleOn(G, "cultureEthnogenesis")) {
+    const repeat = c.ethnoTurn !== undefined && !!G.rules && ruleOn(G, "ethnoStable");
+    if (parts.coined && !wasCoined && ruleOn(G, "cultureEthnogenesis") && !repeat) {
+      c.ethnoTurn = G.turn;
       recordEvent(G, {
         type: "culture", colonies: [c.id], blocs: c.patron !== "Independent" ? [c.patron] : [],
         tags: ["ethnogenesis"], parents: before[0] ? [before[0]] : [],
@@ -191,6 +198,16 @@ function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "blend" |
       });
     }
   }
+}
+
+/** 0.24.1: a creole colony keeps its creole name until ethnogenesis coins a new people. */
+export function creoleName<T extends { name: string; coined: boolean }>(G: GameState, c: Colony, parts: T): T {
+  if (!c.creole || !G.rules || !ruleOn(G, "cultureCreole")) return parts;
+  // a coined people can replace the creole name only after the creole has held for 30 turns
+  const born = G.creoles?.[c.creole]?.turn ?? -999;
+  if (parts.coined && ruleOn(G, "cultureEthnogenesis") && G.turn - born >= 30) return parts;
+  if (!(c.heritage?.[c.creole] ?? 0)) return parts;
+  return { ...parts, name: c.creole };
 }
 
 function officialHeritage(origin: string): Record<string, number> {
@@ -248,9 +265,11 @@ export function seedColonyCulture(G: GameState, c: Colony, parent?: Colony): voi
     for (let i = 0; i < CULTURE_AXIS_COUNT; i++) c.cultureVec[i] = clamp100(Math.round((c.cultureVec[i] ?? 0) + kick[i]!));
   }
   c.cultProsperStreak = 0;
+  c.heritageOrigin = dominantHeritage(c.heritage);
+  if (parent?.creole) c.creole = parent.creole;
   // first seed: write tags without a lineage event (founding is the root)
   const dist = ethnoDistOf(G);
-  const parts = nameCultureParts(c.cultureVec!, dist, c.body, c.heritage);
+  const parts = creoleName(G, c, nameCultureParts(c.cultureVec!, dist, c.body, c.heritage));
   const lead = dominantHeritage(c.heritage) ?? parts.name;
   c.cultureName = parts.name;
   c.cultureNearest = parts.nearest;
@@ -411,7 +430,7 @@ export function tickCulture(G: GameState, helpers: {
     if (!ethno) {
       // still update near-Earth names; coined names only if ethnogenesis is on
       const parts = nameCultureParts(c.cultureVec, ethnoDistOf(G), c.body, c.heritage);
-      if (parts.coined) {
+      if (parts.coined && !(c.creole && ruleOn(G, "cultureCreole") && (c.heritage?.[c.creole] ?? 0))) {
         // stay on the last Earth-like name (nearest country + modifiers) when ethnogenesis is off
         const near = nearestReal(c.cultureVec, 1)[0];
         const mods = cultureModifiers(c.cultureVec);
