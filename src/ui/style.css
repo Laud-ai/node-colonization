@@ -949,3 +949,17 @@ th {
 /* keep the globe bar (view modes, pins, routes, legend) between the default window columns */
 .play-screen.floating .globe-bar { justify-content: center; flex-wrap: wrap; padding: 2px calc(min(360px, 26vw) + 20px) 0; }
 .play-screen.floating .globe-bar h2 { display: none; }
+
+
+/* 0.23.0 ideology radar (colony Details) */
+.ideo-radar { margin: 8px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.ideo-radar-svg { width: 100%; max-width: 280px; height: auto; overflow: visible; }
+.ideo-radar-svg .ideo-ring { fill: none; stroke: currentColor; stroke-opacity: 0.18; stroke-width: 0.8; }
+.ideo-radar-svg .ideo-spoke { stroke: currentColor; stroke-opacity: 0.2; stroke-width: 0.8; }
+.ideo-radar-svg .ideo-self { fill: rgba(234, 179, 8, 0.28); stroke: #eab308; stroke-width: 1.6; }
+.ideo-radar-svg .ideo-patron { fill: rgba(148, 163, 184, 0.12); stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 3 2; }
+.ideo-radar-svg .ideo-label { fill: currentColor; font-size: 8px; font-family: inherit; opacity: 0.8; }
+.ideo-radar .ideo-legend { font-size: 11px; opacity: 0.75; }
+.ideo-radar .ideo-meta { font-size: 11px; opacity: 0.85; text-align: center; }
+.ideo-axes { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; font-size: 11px; margin: 4px 0 8px; opacity: 0.85; }
+.ideo-axes span { display: flex; justify-content: space-between; gap: 8px; }

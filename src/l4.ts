@@ -1,3 +1,4 @@
+import { applyAnnexIdeology, ideologyVectorsOn } from "./ideology.js";
 import { ruleNum, ruleOn } from "./rules.js";
 /**
  * L4 / 0.9.0 — Survival clocks, refugees, Military invade, threat track, TF livable,
@@ -294,6 +295,7 @@ export function annexColony(G: GameState, victor: Colony, defender: Colony): voi
     "Localism";
   if (defender.ideology.length === 0) defender.ideology = [gov];
   else defender.ideology[0] = gov;
+  if (ideologyVectorsOn(G)) applyAnnexIdeology(G, victor, defender);
 
   defender.fervor = 0;
   d.pushLog(

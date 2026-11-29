@@ -1,0 +1,555 @@
+/**
+ * 0.23.0 Ideology vectors — naming, aliasing, hysteresis, drift, fusion, dissent.
+ * All of this is gated by rule `ideologyVectors` (and sub-toggles). Off = 0.22.0 string tags.
+ * Names are computed in the tool's raw INDEX convention (never flip before nameIdeology).
+ */
+import type { Colony, EarthBloc, GameState } from "./types.js";
+import { recordIdentity } from "./events.js";
+import { ruleNum, ruleOn } from "./rules.js";
+import { mulberry32 } from "./rng.js";
+import {
+  AXIS_COUNT, AXIS_IDS, AXES, BLOC_IDEOLOGY, FAMILY_BY_BASE, INDEX, INDEX_VEC, NO_ALIAS_BASES,
+  type BlocIdeoDef, type Religion, type ReligionRite,
+} from "./ideologyData.js";
+
+export function ideologyVectorsOn(G: GameState): boolean {
+  return !!G.rules && ruleOn(G, "ideologyVectors");
+}
+
+export function hash32(...parts: (string | number)[]): number {
+  let h = 2166136261;
+  for (const p of parts) {
+    const s = String(p);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    h ^= 0x9e3779b9;
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function clamp100(x: number): number {
+  return x < -100 ? -100 : x > 100 ? 100 : x;
+}
+
+export function vecObj(a: number[]): Record<string, number> {
+  const o: Record<string, number> = {};
+  for (let i = 0; i < AXIS_COUNT; i++) o[AXIS_IDS[i]!] = a[i] ?? 0;
+  return o;
+}
+
+export function dist2(a: number[], b: number[]): number {
+  let s = 0;
+  for (let i = 0; i < AXIS_COUNT; i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    s += d * d;
+  }
+  return s;
+}
+
+export function dist(a: number[], b: number[]): number {
+  return Math.sqrt(dist2(a, b));
+}
+
+/** Exact Tiago HTML nearestBase: strict min squared Euclidean on the 12 core axes, first-best on ties. */
+export function nearestBase(v: number[]): { base: string; dist2: number; dist: number } {
+  let best = "Unknown";
+  let bestD = Infinity;
+  for (const ideo of INDEX) {
+    const d = dist2(v, ideo.a);
+    if (d < bestD) { bestD = d; best = ideo.n; }
+  }
+  return { base: best, dist2: bestD, dist: Math.sqrt(bestD) };
+}
+
+/**
+ * Exact HTML nameIdeology (era 0). Modifier sign quirk is intentionally unfixed.
+ * Off-Compass / Void count uses the 12 core values only (no era keys).
+ */
+export function nameIdeology(v: number[]): string {
+  const parts = nameIdeologyParts(v);
+  return parts.prefix + parts.base + (parts.mods.length ? " " + parts.mods.join(" ") : "");
+}
+
+export function nameIdeologyParts(v: number[]): { prefix: string; base: string; mods: string[] } {
+  const { base } = nearestBase(v);
+  const o = vecObj(v);
+  const mods: string[] = [];
+  if (Math.abs(o.technology || 0) > 55) mods.push((o.technology || 0) > 0 ? "Accelerationist" : "Bioconservative");
+  if (Math.abs(o.morality || 0) > 55) mods.push((o.morality || 0) > 0 ? "Traditionalist" : "Progressive");
+  if (Math.abs(o.religion || 0) > 60) mods.push((o.religion || 0) > 0 ? "Theocratic" : "Secular");
+  const unique = [...new Set(mods)].slice(0, 3);
+  let extreme = 0;
+  for (let i = 0; i < AXIS_COUNT; i++) if (Math.abs(v[i] ?? 0) > 75) extreme++;
+  let prefix = "";
+  if (extreme >= 6) prefix = "Void ";
+  else if (extreme >= 4) prefix = "Off-Compass ";
+  return { prefix, base, mods: unique };
+}
+
+export function aliasBaseName(base: string, religion: Religion | undefined, rite?: ReligionRite): string {
+  if (!religion || NO_ALIAS_BASES.has(base)) return base;
+  const fam = FAMILY_BY_BASE[base];
+  if (!fam) return base;
+  if (religion === "Irreligious" || religion === "Mixed" || religion === "Syncretic") {
+    return fam.specialNeutral?.[base] ?? fam.neutral;
+  }
+  const keep = fam.keep[base];
+  if (keep === "all") return base;
+  if (keep) {
+    const relOk = !keep.religions || keep.religions.includes(religion);
+    const riteOk = !keep.rites || (religion === "Christian" && rite && keep.rites.includes(rite));
+    if (relOk && (!keep.rites || riteOk)) return base;
+  }
+  if (fam.specialNeutral?.[base] && religion !== "Jewish") return fam.specialNeutral[base]!;
+  const variant = fam.variants[religion];
+  if (variant) return variant;
+  return fam.specialNeutral?.[base] ?? fam.neutral;
+}
+
+export function displayIdeologyName(
+  v: number[],
+  religion: Religion | undefined,
+  rite: ReligionRite | undefined,
+  aliasOn: boolean,
+): string {
+  const parts = nameIdeologyParts(v);
+  const base = aliasOn ? aliasBaseName(parts.base, religion, rite) : parts.base;
+  return parts.prefix + base + (parts.mods.length ? " " + parts.mods.join(" ") : "");
+}
+
+export function officialPatronBase(patron: string): string | undefined {
+  const def = BLOC_IDEOLOGY[patron];
+  if (!def) return undefined;
+  return nearestBase(def.ideo).base;
+}
+
+export function officialPatronVector(patron: string): number[] | undefined {
+  return BLOC_IDEOLOGY[patron]?.ideo.slice();
+}
+
+function drawMixedReligion(seed: number, colonyId: string, weights: { religion: Religion; rite?: ReligionRite; w: number }[]): { religion: Religion; rite?: ReligionRite } {
+  const u = hash32(seed, colonyId, "religion") / 4294967296;
+  let acc = 0;
+  for (const w of weights) {
+    acc += w.w;
+    if (u < acc) return { religion: w.religion, rite: w.rite };
+  }
+  const last = weights[weights.length - 1]!;
+  return { religion: last.religion, rite: last.rite };
+}
+
+export function religionForFounding(G: GameState, patron: string, colonyId: string): { religion: Religion; rite?: ReligionRite } {
+  const def = BLOC_IDEOLOGY[patron];
+  if (!def) return { religion: "Irreligious" };
+  if (def.mixed && def.mixed.length) {
+    const weights = def.mixed.map((w) => {
+      if (patron === "African Union" && w.religion === "Christian") {
+        return { ...w, w: ruleNum(G, "auChristian") || w.w };
+      }
+      if (patron === "European Union") {
+        if (w.rite === "Catholic") return { ...w, w: ruleNum(G, "euCatholic") || w.w };
+        if (w.religion === "Irreligious") return { ...w, w: ruleNum(G, "euIrreligious") || w.w };
+        if (w.rite === "Protestant") return { ...w, w: ruleNum(G, "euProtestant") || w.w };
+      }
+      return w;
+    });
+    // renormalize in case rules changed
+    const sum = weights.reduce((s, w) => s + w.w, 0) || 1;
+    return drawMixedReligion(G.seed, colonyId, weights.map((w) => ({ ...w, w: w.w / sum })));
+  }
+  return { religion: def.religion, rite: def.rite };
+}
+
+function copyVec(v: number[]): number[] {
+  return v.slice(0, AXIS_COUNT).map((x) => clamp100(Math.round(x)));
+}
+
+function syncDisplay(G: GameState, c: Colony): void {
+  if (!c.ideo) return;
+  const aliasOn = ruleOn(G, "ideoReligionAlias");
+  const shown = displayIdeologyName(c.ideo, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined, aliasOn);
+  c.ideoName = nameIdeology(c.ideo);
+  c.ideoBase = nearestBase(c.ideo).base;
+  if (c.ideology.length === 0) c.ideology = [shown];
+  else c.ideology[0] = shown;
+}
+
+export function seedBlocIdeology(b: EarthBloc): void {
+  const def = BLOC_IDEOLOGY[b.name];
+  if (!def) return;
+  b.ideo = copyVec(def.ideo);
+  b.ideoBase = nearestBase(b.ideo).base;
+  b.ideoName = nameIdeology(b.ideo);
+  b.religion = def.religion;
+  b.religionRite = def.rite;
+}
+
+export function seedColonyIdeology(G: GameState, c: Colony, parent?: Colony): void {
+  if (!ideologyVectorsOn(G) || c.ideo) return;
+  if (parent?.ideo) {
+    c.ideo = copyVec(parent.ideo);
+    c.ideoOrigin = copyVec(parent.ideoOrigin ?? parent.ideo);
+    c.religion = parent.religion;
+    c.religionRite = parent.religionRite;
+  } else {
+    const def: BlocIdeoDef | undefined = BLOC_IDEOLOGY[c.patron];
+    const src = def?.ideo ?? officialPatronVector(c.originPatron ?? "") ?? new Array(AXIS_COUNT).fill(0);
+    c.ideo = copyVec(src);
+    c.ideoOrigin = copyVec(src);
+    if (c.patron === "Independent" && parent) {
+      c.religion = parent.religion;
+      c.religionRite = parent.religionRite;
+    } else {
+      const r = religionForFounding(G, c.patron === "Independent" ? (c.originPatron ?? c.patron) : c.patron, c.id);
+      c.religion = r.religion;
+      c.religionRite = r.rite;
+    }
+  }
+  const named = nearestBase(c.ideo);
+  c.ideoBase = named.base;
+  c.ideoName = nameIdeology(c.ideo);
+  c.ideoHoldBase = undefined;
+  c.ideoHoldTurns = 0;
+  syncDisplay(G, c);
+}
+
+export function ensureIdeology(G: GameState): void {
+  if (!ideologyVectorsOn(G)) return;
+  for (const b of G.blocs) if (!b.ideo) seedBlocIdeology(b);
+  for (const c of G.colonies) if (!c.ideo) seedColonyIdeology(G, c);
+}
+
+export function inheritIdeology(G: GameState, child: Colony, parent: Colony): void {
+  if (!ideologyVectorsOn(G)) return;
+  delete child.ideo;
+  seedColonyIdeology(G, child, parent);
+}
+
+export function startIdeologyEpisode(G: GameState, c: Colony): void {
+  if (!c.ideo || !ruleOn(G, "ideoDriftEpisodes")) return;
+  const rng = mulberry32(hash32(G.seed, G.turn, c.id, "ideo-episode"));
+  const d: number[] = [];
+  let n2 = 0;
+  for (let i = 0; i < AXIS_COUNT; i++) {
+    const x = gauss(rng);
+    d.push(x);
+    n2 += x * x;
+  }
+  const n = Math.sqrt(n2) || 1;
+  for (let i = 0; i < AXIS_COUNT; i++) d[i] = d[i]! / n;
+  c.ideoEpisode = { d, remaining: Math.max(1, Math.round(ruleNum(G, "episodeMaxTurns"))) };
+}
+
+function gauss(rng: () => number): number {
+  // Box-Muller
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+
+function applyStep(v: number[], delta: number[], softWall: number, bounceDir?: number[]): void {
+  for (let i = 0; i < AXIS_COUNT; i++) {
+    const scale = Math.pow(1 - Math.abs(v[i] ?? 0) / 100, softWall);
+    let x = (v[i] ?? 0) + (delta[i] ?? 0) * scale;
+    if (x > 100) {
+      x = 200 - x;
+      if (bounceDir) bounceDir[i] = -(bounceDir[i] ?? 0);
+    } else if (x < -100) {
+      x = -200 - x;
+      if (bounceDir) bounceDir[i] = -(bounceDir[i] ?? 0);
+    }
+    v[i] = clamp100(x);
+  }
+}
+
+function addToward(v: number[], src: number[], w: number): void {
+  if (w === 0) return;
+  for (let i = 0; i < AXIS_COUNT; i++) v[i] = (v[i] ?? 0) + w * ((src[i] ?? 0) - (v[i] ?? 0));
+}
+
+function unitAway(from: number[], awayFrom: number[]): number[] {
+  const d: number[] = [];
+  let n2 = 0;
+  for (let i = 0; i < AXIS_COUNT; i++) {
+    const x = (from[i] ?? 0) - (awayFrom[i] ?? 0);
+    d.push(x);
+    n2 += x * x;
+  }
+  const n = Math.sqrt(n2);
+  if (n < 1e-6) return d.map(() => 0);
+  return d.map((x) => x / n);
+}
+
+export function mixVectors(dst: number[], src: number[], w: number): number[] {
+  const out = dst.slice();
+  addToward(out, src, w);
+  return out.map((x) => clamp100(x));
+}
+
+export function applyIdeologyFusion(G: GameState, dest: Colony, srcVec: number[], srcLevel: number, destLevel: number): void {
+  if (!dest.ideo || !ruleOn(G, "ideoFusion")) return;
+  const fw = ruleNum(G, "fusionWeight");
+  const w = fw * srcLevel / Math.max(1, srcLevel + destLevel);
+  dest.ideo = mixVectors(dest.ideo, srcVec, w);
+}
+
+export function applyAnnexIdeology(G: GameState, victor: Colony, defender: Colony): void {
+  if (!ideologyVectorsOn(G)) return;
+  if (!victor.ideo) seedColonyIdeology(G, victor);
+  if (!defender.ideo) seedColonyIdeology(G, defender);
+  const before = defender.ideology.slice();
+  const oldName = defender.ideoName ?? before[0] ?? "";
+  if (ruleOn(G, "ideoFusion") && victor.ideo && defender.ideo) {
+    defender.ideo = mixVectors(defender.ideo, victor.ideo, 0.5);
+  } else if (victor.ideo) {
+    defender.ideo = copyVec(victor.ideo);
+  }
+  if (victor.religion) {
+    defender.religion = victor.religion;
+    defender.religionRite = victor.religionRite;
+  }
+  defender.ideoOrigin = copyVec(victor.ideoOrigin ?? victor.ideo ?? defender.ideoOrigin ?? defender.ideo!);
+  defender.ideoHoldBase = undefined;
+  defender.ideoHoldTurns = 0;
+  commitIdeology(G, defender, before, oldName, ["overwrite"], [victor.ideoName ?? victor.ideology[0] ?? ""]);
+}
+
+export function onRevolutionIdeology(G: GameState, c: Colony, formerPatron: string): void {
+  if (!ideologyVectorsOn(G) || !c.ideo) return;
+  const mem = Math.max(0, Math.round(ruleNum(G, "dissentMemory")));
+  c.ideoDissentUntil = G.turn + mem;
+  const bloc = G.blocs.find((b) => b.name === formerPatron);
+  c.ideoOrigin = copyVec(bloc?.ideo ?? officialPatronVector(formerPatron) ?? c.ideoOrigin ?? c.ideo);
+}
+
+function commitIdeology(G: GameState, c: Colony, before: string[], oldToolName: string, tags: string[], parents: string[]): void {
+  if (!c.ideo) return;
+  const prevBase = c.ideoBase;
+  const named = nearestBase(c.ideo);
+  c.ideoBase = named.base;
+  c.ideoName = nameIdeology(c.ideo);
+  syncDisplay(G, c);
+  recordIdentity(G, c, "ideology", before, tags, parents);
+  if (c.ideoEpisode && prevBase && c.ideoBase !== prevBase && tags.includes("shift")) {
+    delete c.ideoEpisode;
+  }
+  if (c.ideoName !== oldToolName && tags.includes("shift")) {
+    // already recorded
+  }
+}
+
+function resolveName(G: GameState, c: Colony, renameTag: "shift" | "blend" = "shift", extraParents: string[] = []): void {
+  if (!c.ideo) return;
+  const before = c.ideology.slice();
+  const oldTool = c.ideoName ?? before[0] ?? "";
+  const oldBase = c.ideoBase ?? nearestBase(c.ideo).base;
+  const named = nearestBase(c.ideo);
+  const newTool = nameIdeology(c.ideo);
+  const margin = ruleNum(G, "renameMargin") / 100;
+  const holdNeed = Math.max(1, Math.round(ruleNum(G, "renameHold")));
+
+  if (named.base === oldBase) {
+    c.ideoHoldBase = undefined;
+    c.ideoHoldTurns = 0;
+    if (newTool !== oldTool) {
+      c.ideoName = newTool;
+      syncDisplay(G, c);
+      recordIdentity(G, c, "ideology", before, ["modifier"], [oldTool]);
+    } else {
+      syncDisplay(G, c);
+    }
+    return;
+  }
+
+  const oldVec = INDEX_VEC[oldBase];
+  const oldD = oldVec ? dist(c.ideo, oldVec) : Infinity;
+  const closer = named.dist <= oldD * (1 - margin);
+  if (closer) {
+    const held = c.ideoHoldBase === named.base ? (c.ideoHoldTurns ?? 0) + 1 : 1;
+    c.ideoHoldBase = named.base;
+    c.ideoHoldTurns = held;
+    if (held >= holdNeed) {
+      c.ideoHoldBase = undefined;
+      c.ideoHoldTurns = 0;
+      c.ideoBase = named.base;
+      c.ideoName = newTool;
+      syncDisplay(G, c);
+      recordIdentity(G, c, "ideology", before, [renameTag], [oldTool, ...extraParents]);
+      if (c.ideoEpisode) delete c.ideoEpisode;
+      return;
+    }
+  } else {
+    c.ideoHoldBase = undefined;
+    c.ideoHoldTurns = 0;
+  }
+  // modifiers may still change while the base is held
+  if (newTool !== oldTool) {
+    const heldBaseTool = nameIdeologyParts(c.ideo);
+    // keep old base in the official tool name until commit; still allow modifier-only updates on the held base
+    const frozen = heldBaseTool.prefix + oldBase + (heldBaseTool.mods.length ? " " + heldBaseTool.mods.join(" ") : "");
+    c.ideoName = frozen;
+    // display uses held base too
+    const aliasOn = ruleOn(G, "ideoReligionAlias");
+    const shownBase = aliasOn ? aliasBaseName(oldBase, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined) : oldBase;
+    const shown = heldBaseTool.prefix + shownBase + (heldBaseTool.mods.length ? " " + heldBaseTool.mods.join(" ") : "");
+    if (c.ideology.length === 0) c.ideology = [shown];
+    else c.ideology[0] = shown;
+    if (shown !== before[0]) recordIdentity(G, c, "ideology", before, ["modifier"], [oldTool]);
+  } else {
+    syncDisplay(G, c);
+  }
+}
+
+export function tickIdeology(
+  G: GameState,
+  helpers: { colonyLevel: (c: Colony) => number; fervorWithoutIdeology: (c: Colony) => number },
+): void {
+  if (!ideologyVectorsOn(G)) return;
+  ensureIdeology(G);
+  const softWall = ruleNum(G, "softWall");
+  const sigma = ruleNum(G, "ideoDriftSigma");
+  const step = ruleNum(G, "episodeStep");
+  const driftOn = ruleOn(G, "ideoDriftEpisodes");
+  const fusionOn = ruleOn(G, "ideoFusion");
+  const dissentOn = ruleOn(G, "ideoDissent");
+  const diffusion = ruleNum(G, "diffusion");
+  const dissentGain = ruleNum(G, "dissentGain");
+  const loyalPull = ruleNum(G, "loyalPull");
+  const earthLvl = Math.max(1, ruleNum(G, "earthFusionLevel"));
+
+  const cols = [...G.colonies].sort((a, b) => a.id.localeCompare(b.id));
+  for (const c of cols) {
+    if (!c.ideo) continue;
+    const rng = mulberry32(hash32(G.seed, G.turn, c.id, "ideo"));
+
+    if (driftOn) {
+      const noise: number[] = [];
+      for (let i = 0; i < AXIS_COUNT; i++) noise.push(gauss(rng) * sigma);
+      applyStep(c.ideo, noise, softWall);
+      if (c.ideoEpisode && c.ideoEpisode.remaining > 0) {
+        const wobble: number[] = [];
+        for (let i = 0; i < AXIS_COUNT; i++) {
+          wobble.push((c.ideoEpisode.d[i] ?? 0) * step + gauss(rng) * 1);
+        }
+        applyStep(c.ideo, wobble, softWall, c.ideoEpisode.d);
+        c.ideoEpisode.remaining -= 1;
+        if (c.ideoEpisode.remaining <= 0) delete c.ideoEpisode;
+      }
+    }
+
+    if (fusionOn && diffusion > 0) {
+      const seen = new Set<string>();
+      for (const line of c.logisticsLines) {
+        const r = line.route;
+        if (!r) continue;
+        let srcVec: number[] | undefined;
+        let key: string;
+        if (r.sourceKind === "earth") {
+          const b = G.blocs.find((x) => x.name === r.sourceId || x.name === r.sourceName);
+          srcVec = b?.ideo;
+          key = `e:${b?.name ?? r.sourceId}`;
+        } else {
+          const src = G.colonies.find((x) => x.id === r.sourceId);
+          srcVec = src?.ideo;
+          key = `c:${r.sourceId}`;
+        }
+        if (!srcVec || seen.has(key)) continue;
+        seen.add(key);
+        addToward(c.ideo, srcVec, diffusion);
+      }
+    }
+
+    if (dissentOn) {
+      const patronName = c.patron;
+      const bloc = G.blocs.find((b) => b.name === patronName);
+      const subjectVec = bloc?.ideo;
+      const independent = patronName === "Independent";
+      const memoryActive = independent && (c.ideoDissentUntil ?? 0) >= G.turn;
+      const target = memoryActive ? (c.ideoOrigin ?? subjectVec) : subjectVec;
+      if (target) {
+        if (independent && memoryActive) {
+          const dir = unitAway(c.ideo, target);
+          applyStep(c.ideo, dir.map((x) => x * dissentGain), softWall);
+        } else if (!independent) {
+          const F = helpers.fervorWithoutIdeology(c);
+          const away = unitAway(c.ideo, target);
+          const toward = away.map((x) => -x);
+          const a = dissentGain * Math.max(0, F) / 10;
+          const t = loyalPull * Math.max(0, 10 - F) / 10;
+          const delta = away.map((x, i) => x * a + (toward[i] ?? 0) * t);
+          applyStep(c.ideo, delta, softWall);
+        }
+      }
+    }
+
+    for (let i = 0; i < AXIS_COUNT; i++) c.ideo[i] = clamp100(Math.round(c.ideo[i]!));
+    resolveName(G, c);
+  }
+}
+
+export function afterIdeologyChange(G: GameState, c: Colony, renameTag: "shift" | "blend" = "shift", extraParents: string[] = []): void {
+  if (!c.ideo) return;
+  for (let i = 0; i < AXIS_COUNT; i++) c.ideo[i] = clamp100(Math.round(c.ideo[i]!));
+  resolveName(G, c, renameTag, extraParents);
+}
+
+
+/** Display values: flip the 8 reversed axes so + points at the right-hand label. */
+export function displayVector(raw: number[]): number[] {
+  return AXES.map((ax, i) => (ax.flip ? -(raw[i] ?? 0) : (raw[i] ?? 0)));
+}
+
+export function ideologyRadarSvg(self: number[], patron?: number[] | null, size = 280): string {
+  const cx = size / 2, cy = size / 2, r = size * 0.34;
+  const n = AXIS_COUNT;
+  const pt = (i: number, radius: number) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return [cx + radius * Math.cos(ang), cy + radius * Math.sin(ang)];
+  };
+  const poly = (vec: number[]) => {
+    const d = displayVector(vec);
+    return d.map((v, i) => {
+      const radius = r * ((v + 100) / 200);
+      const [x, y] = pt(i, radius);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+  };
+  const rings = [0.25, 0.5, 0.75, 1].map((s) => {
+    const pts = Array.from({ length: n }, (_, i) => pt(i, r * s).map((x) => x.toFixed(1)).join(",")).join(" ");
+    return `<polygon points="${pts}" class="ideo-ring"/>`;
+  }).join("");
+  const spokes = Array.from({ length: n }, (_, i) => {
+    const [x, y] = pt(i, r);
+    return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" class="ideo-spoke"/>`;
+  }).join("");
+  const labels = AXES.map((ax, i) => {
+    const [x, y] = pt(i, r + 18);
+    const anchor = x < cx - 8 ? "end" : x > cx + 8 ? "start" : "middle";
+    const dy = y < cy - 8 ? "-0.2em" : y > cy + 8 ? "0.9em" : "0.35em";
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dy="${dy}" class="ideo-label">${escapeXml(ax.name)}</text>`;
+  }).join("");
+  const patronPoly = patron
+    ? `<polygon points="${poly(patron)}" class="ideo-patron"/>`
+    : "";
+  return `<svg class="ideo-radar-svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Ideology radar">
+    ${rings}${spokes}${patronPoly}<polygon points="${poly(self)}" class="ideo-self"/>${labels}
+  </svg>`;
+}
+
+function escapeXml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function blocDisplayName(G: GameState, b: EarthBloc): string {
+  if (!b.ideo) seedBlocIdeology(b);
+  const aliasOn = !G.rules || ruleOn(G, "ideoReligionAlias");
+  // Mixed blocs always use neutral family forms at bloc level.
+  const rel = (b.religion as Religion | undefined) ?? "Mixed";
+  return displayIdeologyName(b.ideo!, rel, b.religionRite as ReligionRite | undefined, aliasOn);
+}
+
+export type { Religion, ReligionRite };

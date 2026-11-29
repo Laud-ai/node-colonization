@@ -1,3 +1,4 @@
+import { inheritIdeology, officialPatronBase, onRevolutionIdeology } from "./ideology.js";
 import { extraFervor } from "./fervorHooks.js";
 /**
  * L3 — Fervor ledger, revolution, Independent founding, Trojan send.
@@ -237,10 +238,24 @@ export function cultureMisalignedWithPatron(c: Colony): boolean {
 
 export function ideologyMisalignedWithPatron(c: Colony): boolean {
   if (isIndependent(c)) return false;
+  if (c.ideoBase) {
+    const expected = officialPatronBase(c.patron);
+    if (expected) return c.ideoBase !== expected;
+  }
   const gov = deps().IDEOLOGIES[c.patron];
   if (!gov) return true;
   const all = new Set([...c.ideology, ...c.ideologyImported]);
   return !all.has(gov);
+}
+
+/** Fervor ledger without ideology align / misalign terms (0.23.0 dissent). Independents are 0. */
+export function fervorWithoutIdeology(G: GameState, c: Colony): number {
+  if (isIndependent(c)) return 0;
+  const P = fervorParamsOf(G);
+  let s = computeFervorLedger(G, c);
+  if (ideologyMisalignedWithPatron(c)) s -= P.wIdeologyMisalign;
+  else s += P.wIdeologyAlign;
+  return s;
 }
 
 /** Active import / logistics from Earth patron bloc or same-patron colonies. */
@@ -590,6 +605,7 @@ export function executeRevolution(G: GameState, c: Colony, rng: Rng): void {
 
   c.patron = INDEPENDENT_PATRON;
   c.liegeId = c.id;
+  onRevolutionIdeology(G, c, formerPatron);
   c.fervor = 0;
   d.pushLog(G, `${c.name} is now Independent (liege=${c.id}).`, true);
 }
@@ -761,6 +777,7 @@ export function tryIndependentFound(G: GameState, founder: Colony, rng: Rng): bo
     liegeId,
     rng,
   });
+  inheritIdeology(G, col, founder);
   G.colonies.push(col);
   G.lastFoundTurn = G.turn;
   d.pushLog(

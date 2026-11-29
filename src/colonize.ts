@@ -10,6 +10,7 @@
  * - Brakes: a wave ends when the founder can't supply its colonies; `foundPerBlocPerTurn` per bloc per turn.
  * Wave / daughter colonies are ordinary colonies (Tiago: rushed colonies are NOT less loyal).
  */
+import { inheritIdeology } from "./ideology.js";
 import type { Body, Colony, EarthBloc, GameState } from "./types.js";
 import type { Rng } from "./rng.js";
 import { ruleNum, ruleOn } from "./rules.js";
@@ -93,7 +94,7 @@ export function foundFor(G: GameState, b: EarthBloc, rng: Rng, o: { body?: Body;
     rng,
   });
   col.foundTags = tags;
-  if (o.parent) { col.parentId = o.parent.id; o.parent.lastDaughterTurn = G.turn; }
+  if (o.parent) { col.parentId = o.parent.id; o.parent.lastDaughterTurn = G.turn; inheritIdeology(G, col, o.parent); }
   G.colonies.push(col);
   b.colonies += 1;
   if (!isUncappedFounder(b.name)) b.tech = Math.max(0, b.tech - tax);

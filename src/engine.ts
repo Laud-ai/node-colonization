@@ -2,6 +2,10 @@ import { tickGeopolitics } from "./l7.js";
 import * as crises from "./crises.js";
 import { colonizationPhase, tryDaughterAction } from "./colonize.js";
 import { endTurnEvents, recordIdentity } from "./events.js";
+import {
+  afterIdeologyChange, applyIdeologyFusion, ensureIdeology, ideologyVectorsOn,
+  seedColonyIdeology, startIdeologyEpisode, tickIdeology,
+} from "./ideology.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { tickProjects } from "./l5.js";
 import { chance, mulberry32, pick, type Rng } from "./rng.js";
@@ -56,6 +60,7 @@ import {
   applyFervorParams, fervorParamsOf, DEFAULT_FERVOR_PARAMS, LEGACY_FERVOR_PARAMS,
   colonyAgeTurns, hasAllianceTradeLockout, hasSurvivalFailurePressure,
   type FervorParams,
+  fervorWithoutIdeology,
 } from "./l3.js";
 import {
   FOUNDING_COOLDOWN_TURNS, MOON_SOFT_CAP, SOLAR_BLOC_COOLDOWN_TURNS,
@@ -305,6 +310,7 @@ export function makeColony(G: GameState, cfg: {
   if (cfg.specialty === "Logistics") {
     c.logisticsLines.push(makeSpecialtyLogisticsLine(c));
   }
+  if (ideologyVectorsOn(G)) seedColonyIdeology(G, c);
   return c;
 }
 
@@ -799,6 +805,12 @@ function applyCultureDevelop(G: GameState, c: Colony, rng: Rng): void {
 }
 
 function applyIdeologyDevelop(G: GameState, c: Colony, rng: Rng): void {
+  if (ideologyVectorsOn(G)) {
+    c.ideologyDevelopCount += 1;
+    startIdeologyEpisode(G, c);
+    pushLog(G, `${c.name} develops Ideology — a drift episode begins (${c.ideoName ?? c.ideology[0] ?? "—"}).`, true);
+    return;
+  }
   const tag = pick(rng, IDEOLOGY_POOL);
   c.ideologyDevelopCount += 1;
   if (c.ideologyImported.length > 0) {
@@ -828,6 +840,30 @@ function applyIdeologyDevelop(G: GameState, c: Colony, rng: Rng): void {
 /** Ideology import start: permanently append source ideology (survives cancel). */
 function applyIdeologyImport(G: GameState, actor: Colony, source: TradeSource): void {
   if (source.node !== "Ideology") return;
+  if (ideologyVectorsOn(G)) {
+    if (!actor.ideo) seedColonyIdeology(G, actor);
+    if (ruleOn(G, "ideoFusion") && actor.ideo) {
+      let srcVec: number[] | undefined;
+      let srcLevel: number;
+      let srcName: string;
+      if (source.kind === "earth") {
+        srcVec = source.bloc.ideo;
+        srcLevel = ruleNum(G, "earthFusionLevel");
+        srcName = source.bloc.ideoName ?? source.bloc.name;
+      } else {
+        if (!source.colony.ideo) seedColonyIdeology(G, source.colony);
+        srcVec = source.colony.ideo;
+        srcLevel = colonyLevel(source.colony);
+        srcName = source.colony.ideoName ?? source.colony.ideology[0] ?? source.colony.name;
+      }
+      if (srcVec) {
+        applyIdeologyFusion(G, actor, srcVec, srcLevel, colonyLevel(actor));
+        afterIdeologyChange(G, actor, "blend", [srcName]);
+        pushLog(G, `${actor.name} fuses ideology with ${srcName} → ${actor.ideology[0] ?? actor.ideoName}.`, true);
+      }
+    }
+    return;
+  }
   const tag = ideologyTagFromSource(source);
   if (!actor.ideologyImported.includes(tag)) actor.ideologyImported.push(tag);
   if (!actor.ideology.includes(tag)) {
@@ -1771,6 +1807,7 @@ function beltMilestones(G: GameState): void {
 }
 
 export function cleanup(G: GameState, _rng?: Rng): void {
+  tickIdeology(G, { colonyLevel, fervorWithoutIdeology: (c) => fervorWithoutIdeology(G, c) });
   returnIdleBorrowedLines(G);
   crises.sweepCrises(G);
   beltMilestones(G);
@@ -1793,6 +1830,7 @@ function flushFoundings(G: GameState): void {
 }
 
 export function startTurn(G: GameState, rng: Rng): void {
+  ensureIdeology(G);
   pushLog(G, `— Turn ${G.turn} —`, true);
   // 0.18.0 (Tiago): the British Commonwealth starts Neutral (rules are applied after createGame)
   if (G.turn === 1 && G.rules && ruleOn(G, "bcNeutral")) {

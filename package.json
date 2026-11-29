@@ -1,6 +1,6 @@
 {
   "name": "node-colonization-l0",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "description": "Node Colonization \u2014 L0\u2013L7 + 3D Moon/Mars globes (0.13.0); rules/version lobby",
@@ -17,7 +17,8 @@
     "sim:passes": "tsx src/passProbe.ts",
     "snapshot": "node scripts/snapshot.mjs",
     "smoke": "npm run build && playwright test",
-    "sim:blocs": "tsx src/blocProbe.ts"
+    "sim:blocs": "tsx src/blocProbe.ts",
+    "sim:ideology": "tsx src/ideologyProbe.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

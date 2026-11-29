@@ -46,6 +46,9 @@ function snapshotOf(G: GameState): TurnSnapshot {
       war: (c.proxyAgitation || 0) > 0 || (G.__warThisTurn?.has(c.id) ?? false),
       // 0.21.1 cluster graph inputs (record only)
       fervor: c.fervor ?? 0, hoarder: (c.hoarderUntil ?? 0) >= G.turn,
+      ideo: c.ideo ? c.ideo.slice() : undefined,
+      ideoName: c.ideoName,
+      religion: c.religion,
     })),
   };
 }

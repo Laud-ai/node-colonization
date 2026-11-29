@@ -1,3 +1,4 @@
+import { ideologyRadarSvg } from "../ideology.js";
 import { solarMapSvg } from "./flags.js";
 import { flagDesignToSvg } from "../flagDesign.js";
 import { flagGalleryHtml } from "./flagGallery.js";
@@ -617,7 +618,13 @@ function renderDetail(snap: UiSnapshot): void {
       <div class="tags edit-hint">Click name / culture / ideology chips to rename</div>
     </div>
     <div class="summary-group ideology"><div class="summary-title">Ideology</div>
-      <div class="summary-items">${ideoChips || '<span class="tags">—</span>'}${importedChips ? ` <span class="tags">imported:</span> ${importedChips}` : ""}${developNote}</div></div>
+      <div class="summary-items">${ideoChips || '<span class="tags">—</span>'}${importedChips ? ` <span class="tags">imported:</span> ${importedChips}` : ""}${developNote}</div>
+      ${sel.ideo ? `<div class="ideo-radar" data-ideo-radar="1">
+        ${ideologyRadarSvg(sel.ideo, sel.patronIdeo)}
+        <div class="ideo-legend">Gold: this colony${sel.patronIdeo ? " · dashed: patron" : ""}</div>
+        <div class="ideo-meta">${sel.religion ? `Religion: ${esc(sel.religion)}${sel.religionRite ? " ("+esc(sel.religionRite)+")" : ""} · ` : ""}${sel.ideoName && sel.ideoName !== sel.ideology[0] ? `Tool name: ${esc(sel.ideoName)}` : ""}</div>
+      </div>` : ""}
+    </div>
     <div class="summary-group culture"><div class="summary-title">Culture</div>
       <div class="summary-items">${cultChips || '<span class="tags">—</span>'}</div></div>
     ${group("Developed", sel.summary.developed, "developed")}

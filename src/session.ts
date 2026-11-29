@@ -92,6 +92,9 @@ export interface ColonySnap {
   id: string; name: string; patron: string; body: Body; bodyMod: number;
   specialty: NodeType; requires: NodeType; culture: string[]; ideology: string[];
   ideologyImported: string[]; ideologyDevelopCount: number;
+  /** 0.23.0 vector fields (absent when ideologyVectors is off). */
+  ideo?: number[]; ideoName?: string; ideoBase?: string; religion?: string; religionRite?: string;
+  patronIdeo?: number[]; patronIdeoName?: string;
   acted: boolean; rp: number; level: number; strain: number; logiAvail: number; logiCap: number;
   occupied: number; isActing: boolean; nodes: NodeRow[]; summary: NodeSummary; lines: LineSnap[];
   fervor: number; liegeId: string | null; independent: boolean; canFoundIndependent: boolean;
@@ -340,6 +343,12 @@ function snapColony(G: GameState, c: Colony, actingId: string | null): ColonySna
     specialty: c.specialty, requires: c.requires, culture: c.culture.slice(),
     ideology: c.ideology.slice(), ideologyImported: c.ideologyImported.slice(),
     ideologyDevelopCount: c.ideologyDevelopCount,
+    ideo: c.ideo ? c.ideo.slice() : undefined,
+    ideoName: c.ideoName, ideoBase: c.ideoBase,
+    religion: c.religion, religionRite: c.religionRite,
+    patronIdeo: (G.blocs.find((b) => b.name === c.patron)?.ideo?.slice()
+      ?? (c.patron === "Independent" ? c.ideoOrigin?.slice() : undefined)),
+    patronIdeoName: G.blocs.find((b) => b.name === c.patron)?.ideoName,
     acted: c.acted, rp: rp(c, G.bodyTF), level: colonyLevel(c),
     strain: strainOf(c), logiAvail: logiAvail(c), logiCap: logiCap(c),
     occupied: occupiedLineCount(c), isActing: actingId === c.id,

@@ -7,8 +7,9 @@ import { applyRules } from "../src/rules.js";
 test("0.9.4 default rules keep colony growth sane and refugees rare", () => {
   // 0.21.0: colonization waves let every Earth bloc found by ~T30, so the default band is wider;
   // the 0.20.0 band (6–14) still holds with the 0.21.0 colonization rules off.
+  // 0.23.0 ideology vectors can add a couple of extra foundings (revolts / independents); default band 8–28.
   const off021 = { colonizationWaves: false, firstFoundingWave: false, daughterColonies: false };
-  for (const [patch, lo, hi] of [[{}, 8, 24], [off021, 6, 14]] as const) for (const seed of [42, 7]) {
+  for (const [patch, lo, hi] of [[{}, 8, 28], [off021, 6, 14]] as const) for (const seed of [42, 7]) {
     const rng = mulberry32(seed);
     const G = createGame(seed, rng);
     applyRules(G, patch);

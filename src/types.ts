@@ -26,6 +26,12 @@ export interface EarthBloc {
   colonies: number;
   /** Stable nation color hex (0.8.0). */
   nationColor?: string;
+  /** 0.23.0 official starting vector (raw tool convention), when ideologyVectors is on. */
+  ideo?: number[];
+  ideoBase?: string;
+  ideoName?: string;
+  religion?: string;
+  religionRite?: string;
 }
 
 export interface ImportRoute {
@@ -156,6 +162,20 @@ export interface Colony {
   ideologyDevelopCount: number;
   /** Ideology tags gained via import routes (permanent). */
   ideologyImported: string[];
+  /** 0.23.0 12-axis vector in the tool/INDEX raw convention (only when ideologyVectors is on). */
+  ideo?: number[];
+  ideoBase?: string;
+  /** Strict tool name (unaliased). */
+  ideoName?: string;
+  ideoHoldBase?: string;
+  ideoHoldTurns?: number;
+  ideoEpisode?: { d: number[]; remaining: number };
+  /** Minimal religion tag for display aliasing (full culture religion is 0.24.0). */
+  religion?: string;
+  religionRite?: string;
+  /** Origin / last-patron vector for dissent memory after independence. */
+  ideoOrigin?: number[];
+  ideoDissentUntil?: number;
   specialty: NodeType;
   requires: NodeType;
   developed: Record<NodeType, number>;
@@ -309,5 +329,5 @@ export interface GameEvent {
 export interface TurnSnapshot {
   turn: number;
   alliances: Record<string, string>;
-  cols: { id: string; name: string; patron: string; liege: string | null; body: Body; level: number; ideology: string[]; culture: string[]; trade: string[]; war: boolean; fervor?: number; hoarder?: boolean }[];
+  cols: { id: string; name: string; patron: string; liege: string | null; body: Body; level: number; ideology: string[]; culture: string[]; trade: string[]; war: boolean; fervor?: number; hoarder?: boolean; ideo?: number[]; ideoName?: string; religion?: string }[];
 }

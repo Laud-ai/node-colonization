@@ -11,6 +11,11 @@ test("0.21.1 Lineage trees + cluster graph replay", async ({ page, browserName }
   const dir = path.resolve(browserName === "firefox" ? "out/smoke/firefox" : "out/smoke"); fs.mkdirSync(dir, { recursive: true });
   await page.goto("/");
   await useDockedLayout(page);
+  // 0.23.0: this spec is the 0.21.1 string-blend lineage UI; vectors off keeps two-parent "A + B" blends.
+  await page.locator('[data-setup-tab="rules"]').click();
+  const vec = page.locator('[data-rule="ideologyVectors"]');
+  if (await vec.isChecked()) await vec.uncheck();
+  await page.locator('[data-setup-tab="fervor"]').click();
   await page.locator("#setupSeed").fill("42");
   await page.locator("#btnBeginSim").click();
   await expect(page.locator("#playScreen")).toBeVisible();
