@@ -6,6 +6,7 @@
 import type { Colony, GameState, LogisticsLine, NodeType, ImportRoute } from "./types.js";
 import type { Rng } from "./rng.js";
 import { ruleNum, ruleOn } from "./rules.js";
+import { bodyHasRoom } from "./nation.js";
 import { ideologyVectorsOn, inheritIdeologyPerturbed } from "./ideology.js";
 import { inheritCulture } from "./culture.js";
 import { extras, rp, freeLines, colonyLevel } from "./nodes.js";
@@ -338,6 +339,7 @@ export function nomadRefugees(G: GameState, origin: Colony, reason: SurvivalCloc
   pushLog(G, `🏕 REFUGEES REFUSED by ${rejected.length} colon${rejected.length === 1 ? "y" : "ies"} (${origin.name}).`, true);
   const camps = G.colonies.filter(isCamp).length;
   if (camps >= ruleNum(G, "nomadMaxCamps")) return false; // stranded as before
+  if (!bodyHasRoom(G, origin.body)) return false;
   const nearRejecters = rejected.filter((id) => col(G, id)?.body === origin.body);
   const camp = makeColony(G, {
     patron: INDEPENDENT_PATRON, body: origin.body, specialty: "Resources", requires: res,

@@ -1,6 +1,7 @@
 import { applyAnnexIdeology, ideologyVectorsOn, inheritIdeologyPerturbed } from "./ideology.js";
 import { inheritCulture } from "./culture.js";
 import { ruleNum, ruleOn } from "./rules.js";
+import { bodyHasRoom } from "./nation.js";
 /**
  * L4 / 0.9.0 — Survival clocks, refugees, Military invade, threat track, TF livable,
  * editable independence threshold.
@@ -617,6 +618,7 @@ export function tryRefugeeIndependentFound(
   const last = G.lastRefugeeFoundTurn ?? -999;
   if (!(G.rules && ruleOn(G, "indepSameCooldown")) && G.turn - last < 2) return false; // cooldown
   if (d.foundingCooldownReady && !d.foundingCooldownReady(G)) return false;
+  if (!bodyHasRoom(G, body)) return false;
 
   const col = d.makeColony(G, {
     patron: INDEPENDENT_PATRON,

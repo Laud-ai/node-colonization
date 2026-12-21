@@ -251,7 +251,7 @@ function renderIndependents(snap: UiSnapshot): void {
     const lead = g.leadingNation ? ' <span class="rp">leading nation</span>' : "";
     const color = g.nationColor || "#94a3b8";
     return `<div class="bloc" style="border-left:4px solid ${esc(color)}">
-      <div class="name"><span class="dot" style="background:${esc(color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></span>${esc(g.liegeName)} <span class="rp">Independent</span>${lead}</div>
+      <div class="name"><span class="dot" style="background:${esc(color)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></span>${esc(g.liegeName)} <span class="rp">${g.solarBlocName ? "Solar Nation" : "Independent"}</span>${lead}</div>
       <div class="tags">Nation RP: ${g.nationRp ?? g.totalRp} · ${g.colonyCount} colonies</div>
       <div class="tags" style="margin-top:6px">${members}</div>
     </div>`;
@@ -477,7 +477,7 @@ function renderColonies(snap: UiSnapshot): void {
     const blendNote = [...c.ideology, ...c.culture].some((t) => /hybrid|Eurasian|Atlantic|-/i.test(t))
       ? '<div class="tags">blend noted</div>' : "";
     const fervorLine = c.independent
-      ? `<div class="tags">Independent · liege ${esc(c.liegeId || "—")}${c.canFoundIndependent ? " · can found" : ""}</div>`
+      ? `<div class="tags">${c.solarNationName ? `Solar Nation: ${esc(c.solarNationName)}` : `Independent · liege ${esc(c.liegeId || "—")}`}${c.canFoundIndependent ? " · can found" : ""}</div>`
       : `<div class="tags need">Fervor ${c.fervor}</div>`;
     const clockBits: string[] = [];
     if (c.foodClock > 0) clockBits.push(`food⏱${c.foodClock}/${c.clockTrips.food}`);
@@ -567,7 +567,7 @@ function renderDetail(snap: UiSnapshot): void {
   const developNote = sel.ideologyDevelopCount
     ? `<span class="tags">developed×${sel.ideologyDevelopCount}</span>` : "";
   const fervorDetail = sel.independent
-    ? `<div class="tags">Independent · liege ${esc(sel.liegeId || "—")}</div>`
+    ? `<div class="tags">${sel.solarNationName ? `Solar Nation: ${esc(sel.solarNationName)} (capital ${esc(sel.liegeId || "—")})` : `Independent · liege ${esc(sel.liegeId || "—")}`}</div>`
     : `<div class="tags need">Fervor ${sel.fervor}</div>`;
   const clockDetailBits: string[] = [];
   const sv = sel.survival, tr = sel.clockTrips;

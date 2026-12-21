@@ -37,6 +37,7 @@ test("0.21.0 first founding on a body is tax-free and opens a wave", () => {
   const eu = bloc(G, "European Union");
   const tech = eu.tech;
   const c = foundFor(G, eu, mulberry32(1), { body: "Moon", tags: ["pressure"] });
+  assert.ok(c);
   assert.equal(c.patron, "European Union");
   assert.ok(c.foundTags?.includes("first") && c.foundTags.includes("pressure"));
   assert.equal(eu.tech, tech, "no founding tax for the first colony on a body");

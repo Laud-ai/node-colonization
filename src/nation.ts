@@ -5,7 +5,7 @@ import { ruleNum, ruleOn } from "./rules.js";
  * Colonies are cities in that nation (shared nationColor). Nation RP = sum of member colony RP.
  * 0.8.2 — founding cooldown 0; Mars lunar gate; raised Moon soft-cap.
  */
-import type { Colony, EarthBloc, GameState, NodeType } from "./types.js";
+import type { Body, Colony, EarthBloc, GameState, NodeType } from "./types.js";
 import { extras, rp } from "./nodes.js";
 import { BASAL_NODES, isIndependent, INDEPENDENT_PATRON } from "./l3.js";
 
@@ -215,7 +215,7 @@ export function allNationRp(G: GameState): NationRpEntry[] {
     const liege = G.colonies.find((x) => x.id === c.liegeId);
     out.push({
       key: `ind:${c.liegeId}`,
-      label: liege?.name ?? c.liegeId,
+      label: liege?.solarBlocName ?? liege?.name ?? c.liegeId,
       nationRp: nationRpLiege(G, c.liegeId),
       nationColor: colorFromLiegeId(c.liegeId),
       kind: "independent",
@@ -229,8 +229,39 @@ export function leadingNation(G: GameState): NationRpEntry | null {
   return all[0] ?? null;
 }
 
+/** Data-driven per-body progression & colony-limit spec (0.26.0; extensible for 0.27.0 bodies). */
+export interface BodySpec {
+  id: Body;
+  capRuleId: string;
+  defaultCap: number;
+  order: number;
+}
+
+export const BODY_SPECS: readonly BodySpec[] = [
+  { id: "Moon", capRuleId: "moonColonyCap", defaultCap: 20, order: 0 },
+  { id: "Mars", capRuleId: "marsColonyCap", defaultCap: 18, order: 1 },
+  { id: "Belt", capRuleId: "beltColonyCap", defaultCap: 14, order: 2 },
+];
+
+export const BODY_PROGRESSION: readonly Body[] = BODY_SPECS.map((s) => s.id);
+
+export function bodyColonyCount(G: GameState, body: Body): number {
+  return G.colonies.filter((c) => c.body === body).length;
+}
+
+export function bodyColonyCap(G: GameState, body: Body): number {
+  if (!G.rules || !ruleOn(G, "bodyColonyLimits")) return Infinity;
+  const spec = BODY_SPECS.find((s) => s.id === body);
+  if (!spec) return Infinity;
+  return ruleNum(G, spec.capRuleId);
+}
+
+export function bodyHasRoom(G: GameState, body: Body): boolean {
+  return bodyColonyCount(G, body) < bodyColonyCap(G, body);
+}
+
 export function moonColonyCount(G: GameState): number {
-  return G.colonies.filter((c) => c.body === "Moon").length;
+  return bodyColonyCount(G, "Moon");
 }
 
 /** Moon colonies belonging to an Earth patron or Independent liege. */
@@ -380,6 +411,49 @@ export function foundingBodyFor(
     if (belt < Math.max(1, Math.floor(mars / 2))) return "Belt";
   }
   return "Mars";
+}
+
+export function canFoundOnBody(
+  G: GameState,
+  patron: string,
+  body: Body,
+  socialAffinity: SocialAffinityFn,
+  liegeId?: string | null
+): boolean {
+  if (body === "Moon") return true;
+  if (body === "Mars") return canFoundMars(G, patron, socialAffinity, liegeId);
+  if (body === "Belt") return canFoundBelt(G, patron, liegeId);
+  return false;
+}
+
+/**
+ * 0.26.0: Enforce per-body colony limits and optional overflow redirection along BODY_PROGRESSION.
+ * Returns null if no eligible body has room.
+ */
+export function resolveFoundingBody(
+  G: GameState,
+  patron: string,
+  preferred: Body,
+  socialAffinity: SocialAffinityFn,
+  liegeId?: string | null
+): Body | null {
+  if (!G.rules || !ruleOn(G, "bodyColonyLimits")) return preferred;
+  if (bodyHasRoom(G, preferred) && canFoundOnBody(G, patron, preferred, socialAffinity, liegeId)) {
+    return preferred;
+  }
+  if (!ruleOn(G, "bodyOverflowRedirect")) return null;
+  const idx = BODY_PROGRESSION.indexOf(preferred);
+  // Forward along progression first (Moon → Mars → Belt → future 0.27.0 bodies)
+  for (let i = idx + 1; i < BODY_PROGRESSION.length; i++) {
+    const b = BODY_PROGRESSION[i]!;
+    if (bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId)) return b;
+  }
+  // Fallback to any earlier unlocked body with room (e.g. Mars full before Belt reach)
+  for (let i = 0; i < idx; i++) {
+    const b = BODY_PROGRESSION[i]!;
+    if (bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId)) return b;
+  }
+  return null;
 }
 
 /** @deprecated use foundingBodyFor — global soft preference without nation gate */

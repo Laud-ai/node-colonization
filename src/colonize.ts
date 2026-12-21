@@ -17,7 +17,7 @@ import { chance, type Rng } from "./rng.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { colonyLevel, rp, strainOf } from "./nodes.js";
 import { isIndependent, freeOwnNonBaseLines } from "./l3.js";
-import { canFoundMars, canFoundBelt, beltReachOf, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus } from "./nation.js";
+import { canFoundMars, canFoundBelt, beltReachOf, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus, BODY_PROGRESSION, bodyHasRoom, resolveFoundingBody } from "./nation.js";
 import { tryFeedNewColony } from "./v080.js";
 import {
   pushLog, makeColony, foundingTax, isUncappedFounder, socialAffinity, rollSpecialtyRequiresForPatron, tryFound,
@@ -38,8 +38,8 @@ function bodyOpen(G: GameState, bloc: string, body: Body): boolean {
 /** Rival colonies on reachable bodies where the bloc has no colony. */
 export function rivalPull(G: GameState, bloc: string): number {
   let n = 0;
-  for (const body of ["Moon", "Mars", "Belt"] as Body[]) {
-    if (ownCols(G, bloc).some((c) => c.body === body) || !bodyOpen(G, bloc, body)) continue;
+  for (const body of BODY_PROGRESSION) {
+    if (ownCols(G, bloc).some((c) => c.body === body) || !bodyOpen(G, bloc, body) || !bodyHasRoom(G, body)) continue;
     n += G.colonies.filter((c) => c.body === body && c.patron !== bloc && !c.nomad).length;
   }
   return n;
@@ -90,9 +90,11 @@ function openWave(G: GameState, bloc: string, body: Body, trigger: string, minSt
   pushLog(G, `🌊 WAVE: ${bloc} opens a colonization wave on ${body} (strength ${strength.toFixed(2)}, ${rivals} rival colon${rivals === 1 ? "y" : "ies"}; until T${until}).`, true);
 }
 
-/** Found one colony for `bloc` (pressure / wave / daughter). Returns the colony. */
-export function foundFor(G: GameState, b: EarthBloc, rng: Rng, o: { body?: Body; tags: string[]; parent?: Colony }): Colony {
-  const body = o.body ?? foundingBodyFor(G, b.name, socialAffinity);
+/** Found one colony for `bloc` (pressure / wave / daughter). Returns the colony, or null if all eligible bodies are full. */
+export function foundFor(G: GameState, b: EarthBloc, rng: Rng, o: { body?: Body; tags: string[]; parent?: Colony }): Colony | null {
+  const preferred = o.body ?? foundingBodyFor(G, b.name, socialAffinity);
+  const body = resolveFoundingBody(G, b.name, preferred, socialAffinity);
+  if (!body) return null;
   const first = !ownCols(G, b.name).some((c) => c.body === body);
   const wave = G.waves?.[b.name];
   const inWave = !!wave && wave.body === body && G.turn <= wave.until;
@@ -184,10 +186,18 @@ export function colonizationPhase(G: GameState, rng: Rng): void {
     }
   }
 
-  // wave upkeep + supply brake
+  // wave upkeep + supply brake + 0.26.0 full-body wave overflow redirection
   for (const [bloc, w] of Object.entries(G.waves ?? {})) {
     if (G.turn > w.until) { delete G.waves![bloc]; pushLog(G, `🌊 WAVE ends: ${bloc} on ${w.body} (${w.founded} wave colon${w.founded === 1 ? "y" : "ies"}).`); continue; }
-    if (!supplyOk(G, bloc)) { delete G.waves![bloc]; pushLog(G, `🌊 WAVE stalls: ${bloc} can't supply its new colonies on ${w.body}.`, true); }
+    if (!supplyOk(G, bloc)) { delete G.waves![bloc]; pushLog(G, `🌊 WAVE stalls: ${bloc} can't supply its new colonies on ${w.body}.`, true); continue; }
+    if (on(G, "bodyColonyLimits") && !bodyHasRoom(G, w.body)) {
+      const nextBody = resolveFoundingBody(G, bloc, w.body, socialAffinity);
+      if (nextBody && nextBody !== w.body) {
+        const oldBody = w.body;
+        w.body = nextBody;
+        pushLog(G, `🌊 WAVE OVERFLOW: ${bloc}'s wave shifts from ${oldBody} (full) to ${nextBody}!`, true);
+      }
+    }
   }
 
   const P = (G.pressure ??= {});
@@ -203,7 +213,8 @@ export function colonizationPhase(G: GameState, rng: Rng): void {
       if (!chance(rng, 0.04)) continue;
       (G.blocLastRevival ??= {})[b.name] = G.turn;
       if (G.blocExhaustion) G.blocExhaustion[b.name] = 0;
-      const body = foundingBodyFor(G, b.name, socialAffinity);
+      const body = resolveFoundingBody(G, b.name, foundingBodyFor(G, b.name, socialAffinity), socialAffinity);
+      if (!body) continue;
       openWave(G, b.name, body, "colonial revival", 0.5);
       P[b.name] = Math.max(P[b.name] ?? 0, thrOf(b.name));
       pushLog(G, `🔥 REVIVAL: ${b.name} launches a colonial revival wave on ${body} after losing its earlier colonies to revolution!`, true);
@@ -218,14 +229,17 @@ export function colonizationPhase(G: GameState, rng: Rng): void {
     const waveBlocs = G.blocs.filter((b) => {
       const w = G.waves?.[b.name];
       if (!w || w.founded >= ruleNum(G, "waveMaxColonies")) return false;
+      const target = resolveFoundingBody(G, b.name, w.body, socialAffinity);
+      if (!target) return false;
       return (P[b.name] ?? 0) >= ruleNum(G, "pressureThreshold") * ruleNum(G, "waveThresholdFactor")
-        && capOk(G, b.name) && bodyOpen(G, b.name, w.body);
+        && capOk(G, b.name) && bodyOpen(G, b.name, target);
     });
     if (on(G, "fairTieBreak") || oneCap) waveBlocs.sort((a, b) => (P[b.name] ?? 0) - (P[a.name] ?? 0) || tieBreak(G, a, b));
     for (const b of waveBlocs) {
       if (turnTaken()) break;
       const w = G.waves![b.name]!;
-      foundFor(G, b, rng, { body: w.body, tags: ["wave"] });
+      const col = foundFor(G, b, rng, { body: w.body, tags: ["wave"] });
+      if (!col) continue;
       syncFounded(G);
       P[b.name] = 0;
       if (oneCap) break;
@@ -244,9 +258,12 @@ export function colonizationPhase(G: GameState, rng: Rng): void {
       const firstEver = foundedBy(G, b.name) === 0;
       if (firstEver && firsts >= 1) continue; // one first colony per turn (staggered)
       if (!firstEver && (!foundingCooldownReady(G) || !supplyOk(G, b.name))) { P[b.name] = Math.min(P[b.name]!, thrOf(b.name)); continue; }
+      const targetBody = resolveFoundingBody(G, b.name, foundingBodyFor(G, b.name, socialAffinity), socialAffinity);
+      if (!targetBody) { P[b.name] = Math.min(P[b.name]!, thrOf(b.name)); continue; }
       if (firstEver) firsts++;
       const isNonStarterFirst = firstEver && b.name !== "United States" && b.name !== "China";
-      foundFor(G, b, rng, { tags: ["pressure"] });
+      const col = foundFor(G, b, rng, { body: targetBody, tags: ["pressure"] });
+      if (!col) continue;
       syncFounded(G);
       P[b.name] = 0;
       if (G.wave2Partner === b.name) G.wave2Partner = undefined;
@@ -285,8 +302,8 @@ export function colonizationPhase(G: GameState, rng: Rng): void {
 export function tryDaughterAction(G: GameState, p: Colony, rng: Rng): boolean {
   if (!canSeedDaughter(G, p) || !capOk(G, p.patron) || !supplyOk(G, p.patron)) return false;
   if (on(G, "colonizationWaves") && (G.pressure?.[p.patron] ?? 0) < thrFor(G, p.patron) * ruleNum(G, "daughterPressure")) return false;
-  const body = daughterBody(G, p);
-  const w = G.waves?.[p.patron];
+  const body = resolveFoundingBody(G, p.patron, daughterBody(G, p), socialAffinity);
+  if (!body) return false;
   // own throttle instead of the shared founding cooldown: one daughter per turn in the whole system
   if (G.daughterTurn === G.turn) return false;
   if (!seedDaughter(G, p, rng, body)) return false;

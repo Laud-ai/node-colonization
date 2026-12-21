@@ -349,6 +349,10 @@ export interface GameState {
   openingWave1Done?: boolean;
   openingWave2Done?: boolean;
   wave2Partner?: string;
+  /** 0.26.0 affinity-based Solar Nations keyed by capital liegeId. */
+  solarNations?: Record<string, SolarNation>;
+  /** 0.26.0 turn of last Solar Nation formation (cooldown). */
+  lastSolarNationTurn?: number;
   /** 0.21.0 internal: colony ids already counted in blocFounded. */
   __seenColonies?: Set<string>;
   /** 0.21.0 turn of the last daughter colony (one per turn system-wide). */
@@ -365,6 +369,17 @@ export interface GameState {
   __identityMarks?: Set<string>;
   /** 0.21.0 internal: colonies in a war / seizure this turn (snapshot flag). */
   __warThisTurn?: Set<string>;
+}
+
+/** 0.26.0 affinity-based Solar Nation (unified Independent liege network on a body). */
+export interface SolarNation {
+  id: string;
+  name: string;
+  body: Body;
+  capitalId: string;
+  foundedTurn: number;
+  ideology: string;
+  culture: string;
 }
 
 /** 0.21.0 first-founding wave: cheap / fast founding on `body` until `until`. */

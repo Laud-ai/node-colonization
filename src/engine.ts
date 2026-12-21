@@ -1,6 +1,7 @@
 import { tickGeopolitics } from "./l7.js";
 import * as crises from "./crises.js";
 import { colonizationPhase, tryDaughterAction } from "./colonize.js";
+import { tickSolarNations, solarNationAffinity, buildSolarNationName } from "./solarNations.js";
 import { endTurnEvents, recordIdentity } from "./events.js";
 import {
   afterIdeologyChange, applyIdeologyFusion, cosine, ensureIdeology, hash32, ideologyVectorsOn,
@@ -70,6 +71,7 @@ import {
   FOUNDING_COOLDOWN_TURNS, MOON_SOFT_CAP, SOLAR_BLOC_COOLDOWN_TURNS,
   MARS_MOON_MIN_COLONIES, MARS_MOON_RP_SUM,
   foundingBody, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus,
+  BODY_SPECS, BODY_PROGRESSION, bodyColonyCount, bodyColonyCap, bodyHasRoom, resolveFoundingBody,
   nationColorForColony, nationColorForEarth, nationRpEarth, sameNation, allNationRp,
   leadingNation, canFoundMars, hasStrongLunarBasis, hasLunarAllyFeed,
   nationMoonColonies, hasLogisticsExportCapacity,
@@ -1777,6 +1779,7 @@ export function tryFound(G: GameState, rng: Rng): boolean {
     // 0.8.1: allow one underfed expansion (starter→2nd); 3rd+ needs sibling feed
     const existing = G.colonies.filter((c) => c.patron === b.name).length;
     if (existing >= 2 && !hasNationFeedSurplus(G, b.name)) return false;
+    if (!resolveFoundingBody(G, b.name, foundingBodyFor(G, b.name, socialAffinity), socialAffinity)) return false;
     return true;
   }).sort((a, b) => {
     if (b.tech !== a.tech) return b.tech - a.tech;
@@ -1787,7 +1790,8 @@ export function tryFound(G: GameState, rng: Rng): boolean {
   });
   if (!ready.length) return false;
   const winner = ready[0]!;
-  const body = foundingBodyFor(G, winner.name, socialAffinity);
+  const body = resolveFoundingBody(G, winner.name, foundingBodyFor(G, winner.name, socialAffinity), socialAffinity);
+  if (!body) return false;
   const { specialty, requires } = rollSpecialtyRequiresForPatron(G, winner.name, rng);
   const col = makeColony(G, {
     patron: winner.name, body, specialty, requires,
@@ -1923,7 +1927,11 @@ export function finishTurn(G: GameState, rng: Rng, autoPassRemaining = false): v
   // 0.8.0: pressure ≥ 1 can shift alliances
   evaluateAllianceShifts(G, CULTURES, IDEOLOGIES, pushLog, false);
   maybeVitalRouteCuts(G, rng);
-  tryRelationFoundSolarBloc(G, rng);
+  if (G.rules && ruleOn(G, "solarNations")) {
+    tickSolarNations(G, rng);
+  } else {
+    tryRelationFoundSolarBloc(G, rng);
+  }
   tickProjects(G, rng, pushLog);
   tickGeopolitics(G, rng, pushLog);
   colonizationPhase(G, rng); // 0.21.0 (all Colonization rules off = tryFound as in 0.20.0)
@@ -2637,7 +2645,7 @@ bindL3({
   isFriendlyEarthBloc: (G, actor, bloc) =>
     isFriendlyEarthBloc(G, actor, bloc, CULTURES, IDEOLOGIES),
   foundingCooldownReady,
-  pickFoundingBody: (G, patron, liegeId) => foundingBodyFor(G, patron, socialAffinity, liegeId),
+  pickFoundingBody: (G, patron, liegeId) => resolveFoundingBody(G, patron, foundingBodyFor(G, patron, socialAffinity, liegeId), socialAffinity, liegeId),
 });
 
 bindV080({
@@ -2696,6 +2704,9 @@ export {
   tryFeedNewColony, tryRelationFoundSolarBloc, maybeVitalRouteCuts, tagRouteVital,
   unfairExtractionFervorDelta, onVitalIntraNationCancel, cultureIdeologyAffinity,
   solarBlocNameFromLiege,
+  // 0.26.0
+  BODY_SPECS, BODY_PROGRESSION, bodyColonyCount, bodyColonyCap, bodyHasRoom, resolveFoundingBody,
+  tickSolarNations, solarNationAffinity, buildSolarNationName,
   // L4 / 0.9.0
   setIndependenceThreshold, independenceThresholdOf, hasHealth, isBodyLivable,
   hasInvasionToken, burnMilitaryToken, destroyOneDevelopedNode, canInvade, listInvadeTargets,

@@ -201,7 +201,7 @@ export interface L3Deps {
   /** 0.8.2 founding cooldown (shared with Earth). */
   foundingCooldownReady?: (G: GameState) => boolean;
   /** 0.8.2 Mars lunar gate body pick. */
-  pickFoundingBody?: (G: GameState, patron: string, liegeId?: string | null) => Body;
+  pickFoundingBody?: (G: GameState, patron: string, liegeId?: string | null) => Body | null;
 }
 
 let D: L3Deps | null = null;
@@ -785,15 +785,17 @@ export function tryIndependentFound(G: GameState, founder: Colony, rng: Rng): bo
     const last = G.lastFoundTurn ?? -999;
     if (G.turn - last < 0) return false;
   }
-  const paid = payIndependentFoundingCost(G, founder);
-  if (!paid) return false;
-
   if (!founder.liegeId) founder.liegeId = founder.id;
   const liegeId = founder.liegeId;
-  // 0.8.2: Mars gate via lunar basis; prefer Moon until gate opens
-  const body: Body = d.pickFoundingBody
+  // 0.8.2 / 0.26.0: Mars gate via lunar basis; respect per-body colony limits & overflow BEFORE paying line
+  const pickedBody = d.pickFoundingBody
     ? d.pickFoundingBody(G, INDEPENDENT_PATRON, liegeId)
-    : "Moon";
+    : ("Moon" as Body);
+  if (!pickedBody) return false;
+  const body: Body = pickedBody;
+
+  const paid = payIndependentFoundingCost(G, founder);
+  if (!paid) return false;
   const { specialty, requires } = d.rollSpecialtyRequires(rng, G.gameMode);
 
   const col = d.makeColony(G, {

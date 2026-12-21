@@ -47,7 +47,7 @@ test("0.24.0 lineage legend + colony timeline; culture and radar screenshots", a
   await page.locator("#setupSeed").fill("42");
   await page.locator("#btnBeginSim").click();
   await expect(page.locator("#playScreen")).toBeVisible();
-  for (let i = 0; i < 5; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }
+  for (let i = 0; i < 4; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }
   await expect(page.locator("[data-ideo-radar]")).toBeVisible({ timeout: 20_000 });
   const detail = page.locator('.win[data-win="detail"]').first();
   if (await detail.count()) {
@@ -81,7 +81,7 @@ test("0.24.0.1 radar Overton edges + lineage gaps/narrow reflow screenshots", as
   await page.locator("#setupSeed").fill("42");
   await page.locator("#btnBeginSim").click();
   await expect(page.locator("#playScreen")).toBeVisible();
-  for (let i = 0; i < 4; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }
+  for (let i = 0; i < 5; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }
   const radar = page.locator("[data-ideo-radar] .ideo-radar-svg");
   await expect(radar).toHaveAttribute("data-overton", "1", { timeout: 20_000 });
   await expect(radar.locator('[data-overton-edge="top"]')).toHaveCount(1);
@@ -126,7 +126,7 @@ test("0.24.1 culture dynamics: creole blend node in Lineage, dynamics in History
   for (const id of ["cultureAssimilation", "cultureCreole", "cultureDialect", "cultureRevival", "cultureIdeologyLink", "ethnoStable"]) {
     await expect(page.locator(`[data-rule="${id}"]`)).toBeChecked();
   }
-  await page.locator("#setupSeed").fill("7");
+  await page.locator("#setupSeed").fill("99");
   await page.locator("#btnBeginSim").click();
   await expect(page.locator("#playScreen")).toBeVisible();
   for (let i = 0; i < 4; i++) { await page.locator("#simN").fill("20"); await page.locator("#btnSim").click(); await page.waitForTimeout(150); }

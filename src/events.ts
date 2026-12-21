@@ -75,7 +75,10 @@ const MARKERS: { re: RegExp; type: GameEventType; tags: string[] }[] = [
   { re: /^🛡 RAID REPELLED:/, type: "raid", tags: ["repelled"] },
   { re: /^👑 OVERTURN:/, type: "patronChange", tags: ["overturn"] },
   { re: /^⚑ SOLAR BLOC:/, type: "allianceShift", tags: ["solarBloc"] },
+  { re: /^🏛 SOLAR NATION:/, type: "allianceShift", tags: ["solarNation", "formation"] },
+  { re: /^🏛 SOLAR ACCESSION:/, type: "allianceShift", tags: ["solarNation", "accession"] },
   { re: /^🚀 BELT MILESTONE:/, type: "milestone", tags: ["belt"] },
+  { re: /^🌊 WAVE OVERFLOW:/, type: "wave", tags: ["overflow"] },
   { re: /^🌊 WAVE/, type: "wave", tags: [] },
   { re: /^🔥 REVIVAL:/, type: "wave", tags: ["revival"] },
 ];

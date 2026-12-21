@@ -101,7 +101,7 @@ export interface ColonySnap {
   overtonLo?: number[]; overtonHi?: number[]; ideoStability?: number; ideoOutside?: boolean; ideoEra?: number;
   acted: boolean; rp: number; level: number; strain: number; logiAvail: number; logiCap: number;
   occupied: number; isActing: boolean; nodes: NodeRow[]; summary: NodeSummary; lines: LineSnap[];
-  fervor: number; liegeId: string | null; independent: boolean; canFoundIndependent: boolean;
+  fervor: number; liegeId: string | null; solarNationName?: string; independent: boolean; canFoundIndependent: boolean;
   nationColor: string; nationRp: number;
   foodClock: number; waterClock: number; oxygenClock: number;
   /** 0.17.0: turns of grace per clock + cover read-out ("2 Pop, 1 Water"). */
@@ -365,6 +365,7 @@ function snapColony(G: GameState, c: Colony, actingId: string | null): ColonySna
     occupied: occupiedLineCount(c), isActing: actingId === c.id,
     nodes: nodeRows(c), summary: nodeSummary(c), lines: snapLines(G, c),
     fervor: c.fervor ?? 0, liegeId: c.liegeId ?? null,
+    solarNationName: c.patron === "Independent" && c.liegeId ? (G.solarNations?.[c.liegeId]?.name ?? G.colonies.find((x) => x.id === c.liegeId)?.solarBlocName) : undefined,
     independent: isIndependent(c), canFoundIndependent: canIndependentFound(c),
     nationColor: nationColorForColony(c),
     nationRp: isIndependent(c) && c.liegeId
