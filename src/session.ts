@@ -148,6 +148,18 @@ export interface RouteSnap {
   /** Consented bilateral counter (partner receives counterNode too). */
   counterNode: NodeType | null;
 }
+export interface InterBodyRouteSnap {
+  from: Body;
+  to: Body;
+  count: number;
+  war: boolean;
+  majorNationColor: string;
+}
+export interface SolarNationBodyEntry {
+  name: string;
+  color: string;
+  count: number;
+}
 export interface UiSnapshot {
   turn: number; seed: number; phase: string; actingId: string | null; actingName: string | null;
   selectedId: string | null; canFound: boolean; foundingTaxHint: string | null;
@@ -172,6 +184,12 @@ export interface UiSnapshot {
   lineageView: boolean; clusterGraph: boolean;
   /** 0.22.0 rule floatingWindows (UI only). */
   floatingWindows: boolean;
+  /** 0.28.0 rule schematicSolarMap (UI only). */
+  schematicSolarMap: boolean;
+  /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
+  interBodyRoutes: InterBodyRouteSnap[];
+  /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
+  solarNationBodies: Record<Body, SolarNationBodyEntry[]>;
   events: GameEvent[]; timeline: TurnSnapshot[];
   /** 0.21.1 flag designs for Earth blocs (cluster graph). */
   blocFlags: Record<string, FlagDesign>;
@@ -553,6 +571,70 @@ export interface GameSessionOptions {
   rules?: Partial<Rules>;
 }
 
+const ORBIT_INDEX: Record<Body, number> = {
+  Mercury: 0, Venus: 1, Moon: 2, Mars: 3, Belt: 4, Jupiter: 5, Saturn: 6,
+};
+
+function snapInterBodyRoutes(G: GameState, routes: RouteSnap[]): InterBodyRouteSnap[] {
+  const byId = new Map(G.colonies.map((c) => [c.id, c]));
+  const agg = new Map<string, { from: Body; to: Body; count: number; war: boolean; colorCounts: Map<string, number> }>();
+  for (const r of routes) {
+    if (r.fromKind !== "colony" || r.fromBody === "Earth" || r.fromBody === r.toBody) continue;
+    const a = byId.get(r.fromId);
+    const b = byId.get(r.toId);
+    const [b1, b2] = ORBIT_INDEX[r.fromBody] <= ORBIT_INDEX[r.toBody] ? [r.fromBody, r.toBody] : [r.toBody, r.fromBody];
+    const key = `${b1}|${b2}`;
+    let entry = agg.get(key);
+    if (!entry) {
+      entry = { from: b1, to: b2, count: 0, war: false, colorCounts: new Map() };
+      agg.set(key, entry);
+    }
+    entry.count += 1;
+    if ((a && (hasInvasionToken(a) || (a.proxyAgitation ?? 0) > 0)) || (b && (hasInvasionToken(b) || (b.proxyAgitation ?? 0) > 0))) entry.war = true;
+    const col = r.toColor || "#60a5fa";
+    entry.colorCounts.set(col, (entry.colorCounts.get(col) ?? 0) + 1);
+  }
+  return [...agg.values()]
+    .map((e) => {
+      let majorNationColor = "#60a5fa";
+      let best = -1;
+      for (const [col, n] of e.colorCounts) {
+        if (n > best) { best = n; majorNationColor = col; }
+      }
+      return { from: e.from, to: e.to, count: e.count, war: e.war, majorNationColor };
+    })
+    .sort((a, b) => b.count - a.count || ORBIT_INDEX[a.from] - ORBIT_INDEX[b.from] || ORBIT_INDEX[a.to] - ORBIT_INDEX[b.to]);
+}
+
+function snapSolarNationBodies(G: GameState): Record<Body, SolarNationBodyEntry[]> {
+  const res: Record<Body, SolarNationBodyEntry[]> = {
+    Moon: [], Mars: [], Belt: [], Venus: [], Mercury: [], Jupiter: [], Saturn: [],
+  };
+  const byId = new Map(G.colonies.map((c) => [c.id, c]));
+  const map = new Map<string, { body: Body; name: string; color: string; count: number }>();
+  for (const c of G.colonies) {
+    if (c.patron !== "Independent" || !c.liegeId) continue;
+    const sn = G.solarNations?.[c.liegeId];
+    const liege = byId.get(c.liegeId);
+    const name = sn?.name || liege?.solarBlocName;
+    if (!name) continue;
+    const key = `${c.body}|${c.liegeId}`;
+    let e = map.get(key);
+    if (!e) {
+      e = { body: c.body, name, color: nationColorForColony(liege ?? c) || "#a78bfa", count: 0 };
+      map.set(key, e);
+    }
+    e.count += 1;
+  }
+  for (const e of map.values()) {
+    res[e.body].push({ name: e.name, color: e.color, count: e.count });
+  }
+  for (const b of Object.keys(res) as Body[]) {
+    res[b].sort((a, z) => z.count - a.count || a.name.localeCompare(z.name));
+  }
+  return res;
+}
+
 export class GameSession {
   state: GameState;
   rng: Rng;
@@ -718,6 +800,7 @@ export class GameSession {
       ? `${nextFounder.name} would pay founding tax ${foundingTax(nextFounder)} tech (colonies=${nextFounder.colonies})`
       : null;
     const lead = leadingNation(G);
+    const routes = snapRoutes(G);
     return {
       turn: G.turn, seed: G.seed, phase: allActed ? "Ready to end" : "Colony",
       actingId, actingName: acting?.name ?? null, selectedId: selected?.id ?? null,
@@ -735,7 +818,7 @@ export class GameSession {
       independenceThreshold: independenceThresholdOf(G),
       clockTrip: G.rules ? ruleNum(G, "refugeeClockTrip") : 3,
       threatLevel: threatLevel(G),
-      routes: snapRoutes(G),
+      routes,
       bodyLivable: {
         Moon: (G.bodyTF.Moon || 0) >= 10,
         Mars: (G.bodyTF.Mars || 0) >= 10,
@@ -743,6 +826,9 @@ export class GameSession {
       selectedHistory: selected ? colonyHistory(G, selected.id) : [],
       eventLog: !!G.rules && ruleOn(G, "eventLog"),
       floatingWindows: !!G.rules && ruleOn(G, "floatingWindows"),
+      schematicSolarMap: !!G.rules && ruleOn(G, "schematicSolarMap"),
+      interBodyRoutes: snapInterBodyRoutes(G, routes),
+      solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),
       events: G.events ?? [], timeline: G.timeline ?? [],
       blocFlags: Object.fromEntries(G.blocs.map((b) => [b.name, flagForEarth(b.name)])),

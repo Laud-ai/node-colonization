@@ -759,14 +759,29 @@ th {
 .globe-wrap.mode-both #globeVenus, .globe-wrap.mode-both #globeMercury,
 .globe-wrap.mode-both #globeJupiter, .globe-wrap.mode-both #globeSaturn { display: none; }
 .globe-wrap.mode-moon, .globe-wrap.mode-mars, .globe-wrap.mode-belt,
-.globe-wrap.mode-venus, .globe-wrap.mode-mercury, .globe-wrap.mode-jupiter, .globe-wrap.mode-saturn { grid-template-columns: 1fr; height: 520px; }
+.globe-wrap.mode-venus, .globe-wrap.mode-mercury, .globe-wrap.mode-jupiter, .globe-wrap.mode-saturn, .globe-wrap.mode-system { grid-template-columns: 1fr; height: 520px; }
 .globe-wrap.mode-moon .globe-slot:not(#globeMoon),
 .globe-wrap.mode-mars .globe-slot:not(#globeMars),
 .globe-wrap.mode-belt .globe-slot:not(#globeBelt),
 .globe-wrap.mode-venus .globe-slot:not(#globeVenus),
 .globe-wrap.mode-mercury .globe-slot:not(#globeMercury),
 .globe-wrap.mode-jupiter .globe-slot:not(#globeJupiter),
-.globe-wrap.mode-saturn .globe-slot:not(#globeSaturn) { display: none; }
+.globe-wrap.mode-saturn .globe-slot:not(#globeSaturn),
+.globe-wrap.mode-system .globe-slot { display: none; }
+.solar-schematic-slot { display: none; position: relative; min-width: 0; border-radius: 6px; overflow: hidden; background: #05070e; }
+.globe-wrap.mode-system .solar-schematic-slot { display: flex; align-items: center; justify-content: center; }
+.solar-schematic-svg { width: 100%; height: 100%; display: block; user-select: none; }
+.sch-body { cursor: pointer; }
+.sch-body:hover .sch-disc { filter: drop-shadow(0 0 8px rgba(147, 197, 253, 0.7)); }
+.sch-pip { cursor: pointer; transition: r 0.12s ease; }
+.sch-pip:hover { stroke: #ffffff; stroke-width: 1.8; }
+.sch-route { transition: opacity 0.12s ease; }
+.sch-route:hover { opacity: 1; }
+.sch-label { fill: #e2e8f0; font: 700 12px/1 system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; }
+.sch-cap { fill: #94a3b8; font: 600 10px/1 monospace; }
+.sch-cap.full { fill: #f4d675; }
+.sch-earth-lbl { fill: #93c5fd; font: 600 10px/1 system-ui, sans-serif; opacity: 0.85; }
+.sch-hint { fill: #64748b; font: 500 11px/1 system-ui, sans-serif; }
 .body-cap-pills { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 3px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
 .body-cap-pills::-webkit-scrollbar { display: none; }
 .body-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: 10px; border: 1px solid #2b3854; background: rgba(16, 22, 38, 0.85); color: #c7d4e6; font: 600 10px/1.4 monospace; white-space: nowrap; flex: 0 0 auto; cursor: pointer; }
@@ -804,7 +819,7 @@ th {
 .dock-right { border-left: 1px solid var(--line); }
 .map-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .map-stage .globe-card { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 6px; }
-.map-stage .globe-wrap, .map-stage .globe-wrap.mode-moon, .map-stage .globe-wrap.mode-mars, .map-stage .globe-wrap.mode-belt, .map-stage .globe-wrap.mode-venus, .map-stage .globe-wrap.mode-mercury, .map-stage .globe-wrap.mode-jupiter, .map-stage .globe-wrap.mode-saturn { flex: 1; min-height: 260px; height: auto; }
+.map-stage .globe-wrap, .map-stage .globe-wrap.mode-moon, .map-stage .globe-wrap.mode-mars, .map-stage .globe-wrap.mode-belt, .map-stage .globe-wrap.mode-venus, .map-stage .globe-wrap.mode-mercury, .map-stage .globe-wrap.mode-jupiter, .map-stage .globe-wrap.mode-saturn, .map-stage .globe-wrap.mode-system { flex: 1; min-height: 260px; height: auto; }
 .map-stage .announcements { position: absolute; top: 48px; left: 50%; transform: translateX(-50%); z-index: 5; max-width: 70%; pointer-events: none; } /* 0.20.0: banners never block the globe bar (wraps to 2 rows with Belt + Legend) */
 .win { flex-shrink: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; }
 .win-bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; background: var(--panel2); border-radius: 8px 8px 0 0; cursor: default; }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Node Colonization — 0.27.0</title>
+    <title>Solar Logistics — 0.28.0</title>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
@@ -11,7 +11,7 @@
     <div id="setupScreen" class="setup-screen">
       <div class="setup-card">
         <div class="setup-brand">
-          <h1>NODE COLONIZATION <span class="badge">SETUP / 0.27.0</span></h1>
+          <h1>SOLAR LOGISTICS <span class="badge">SETUP / 0.28.0</span></h1>
           <p class="setup-blurb">
             Pre-simulation lobby for <b>fervor</b> and <b>solar-bloc / diplomacy</b> experiments.
             Pick presets on each tab, confirm the threshold, then begin. Defaults:
@@ -84,7 +84,7 @@
     <div id="playScreen" class="play-screen map-first" hidden>
       <header class="topbar">
         <div class="brand">
-          <h1>NODE COLONIZATION <span class="badge">0.27.0 / NEEDS</span></h1>
+          <h1>SOLAR LOGISTICS <span class="badge">0.28.0 / NEEDS</span></h1>
           <div class="meta">Turn <b id="turn">1</b> · Acting: <b id="acting">—</b> · Phase: <b id="phase">Colony</b></div>
           <div id="bodyCapPills" class="body-cap-pills" aria-label="Body colony counts"></div>
         </div>
@@ -111,6 +111,7 @@
         <div class="globe-bar">
           <h2>Solar view</h2>
           <div class="globe-modes" role="group" aria-label="Globe view">
+            <button type="button" data-globe-mode="system" data-schematic-btn title="Schematic orbital overview of the solar system">System</button>
             <button type="button" data-globe-mode="both" class="selected">Moon + Mars + Belt</button>
             <button type="button" data-globe-mode="moon">Moon</button>
             <button type="button" data-globe-mode="mars">Mars</button>
@@ -135,6 +136,7 @@
           <div id="globeMercury" class="globe-slot"></div>
           <div id="globeJupiter" class="globe-slot"></div>
           <div id="globeSaturn" class="globe-slot"></div>
+          <div id="solarSchematic" class="solar-schematic-slot"></div>
         </div>
         <div id="globeStatus" class="tags"></div>
         <div class="globe-credit tags">Moon: NASA SVS CGI Moon Kit (LRO LROC WAC mosaic, NASA/GSFC/ASU) · Mars: Viking MDIM 2.1 colorized global mosaic (NASA/JPL/USGS) · Ceres, Vesta: Dawn FC global mosaics (NASA/JPL-Caltech/UCLA/MPS/DLR/IDA, via USGS Astrogeology) · all public domain · other asteroids procedural</div>

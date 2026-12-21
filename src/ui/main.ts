@@ -1,3 +1,4 @@
+import { renderSolarSchematicSvg } from "./solarSchematic.js";
 import { ideologyRadarSvg } from "../ideology.js";
 import { cultureRadarSvg } from "../culture.js";
 import { solarMapSvg } from "./flags.js";
@@ -313,6 +314,11 @@ function renderBodyCapPills(snap: UiSnapshot): void {
   document.querySelectorAll<HTMLElement>("[data-ext-body]").forEach((btn) => {
     btn.hidden = !snap.moreBodies;
   });
+  const schBtn = document.querySelector<HTMLElement>("[data-schematic-btn]");
+  if (schBtn) {
+    schBtn.hidden = !snap.schematicSolarMap;
+    if (!snap.schematicSolarMap && $("globeWrap").classList.contains("mode-system")) setGlobeMode("both");
+  }
 }
 document.getElementById("bodyCapPills")?.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest("[data-body-pill]") as HTMLElement | null;
@@ -350,7 +356,28 @@ function selectFromGlobe(id: string): void {
   render();
   document.querySelector(`#colonies .colony[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
 }
+function renderSolarSchematic(snap: UiSnapshot): void {
+  const host = document.getElementById("solarSchematic");
+  if (!host) return;
+  if (!snap.schematicSolarMap) { host.innerHTML = ""; return; }
+  host.innerHTML = renderSolarSchematicSvg(snap, { showRoutes });
+}
+document.getElementById("solarSchematic")?.addEventListener("click", (e) => {
+  const t = e.target as HTMLElement;
+  const pip = t.closest("[data-sch-colony]") as HTMLElement | null;
+  if (pip?.dataset.schColony) {
+    const body = pip.dataset.schColonyBody;
+    selectFromGlobe(pip.dataset.schColony);
+    if (body) setGlobeMode(body.toLowerCase());
+    return;
+  }
+  const bodyEl = t.closest("[data-sch-body]") as HTMLElement | null;
+  if (bodyEl?.dataset.schBody) {
+    setGlobeMode(bodyEl.dataset.schBody.toLowerCase());
+  }
+});
 function renderGlobes(snap: UiSnapshot): void {
+  renderSolarSchematic(snap);
   if (!globes) {
     if (!globesLoading) {
       globesLoading = true;

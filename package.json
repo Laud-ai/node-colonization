@@ -1,9 +1,9 @@
 {
   "name": "node-colonization-l0",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "private": true,
   "type": "module",
-  "description": "Node Colonization — L0–L7 + 3D Moon/Mars globes (0.13.0); rules/version lobby",
+  "description": "Solar Logistics — L0–L7 + 7-body 3D globes & Schematic Solar Map (0.28.0)",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5174",
     "build": "tsc --noEmit && vite build",
