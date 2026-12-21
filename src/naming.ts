@@ -94,6 +94,10 @@ export const BODY_TERMS: Record<Body, readonly string[]> = {
   Moon: ["Lunar", "Moon", "of the Moon", "Selene"],
   Mars: ["Martian", "Mars", "of Mars", "Ares"],
   Belt: ["Belter", "Belt", "of the Belt", "Ceres"],
+  Venus: ["Venusian", "Cytherea", "Ishtar", "Aphrodite", "Maxwell"],
+  Mercury: ["Mercurian", "Caloris", "Hermes", "Rembrandt", "Borealis"],
+  Jupiter: ["Jovian", "Europa", "Ganymede", "Callisto", "Galileo"],
+  Saturn: ["Saturnian", "Titan", "Enceladus", "Cassini", "Huygens"],
 };
 
 export const SUFFIXES = [

@@ -5,7 +5,8 @@
  * angular spacing against already-placed sites, so they are stable across turns.
  */
 import { BELT_ROCKS } from "./beltRocks.js";
-export type SiteBody = "Moon" | "Mars" | "Belt";
+import type { Body } from "../types.js";
+export type SiteBody = Body;
 /** 0.20.0: `rock` = which named asteroid (belt only). */
 export interface Site { lat: number; lon: number; rock?: string }
 
@@ -43,8 +44,14 @@ export function candidateSite(seed: number, body: SiteBody, id: string, k: numbe
     let rock = BELT_ROCKS[0]!.name;
     for (const r of BELT_ROCKS) { if ((w -= r.weight) < 0) { rock = r.name; break; } }
     return { lat: bandLat(u, -60, 60), lon, rock };
+  } else if (body === "Mercury") {
+    // Mercury: polar shadow craters favoured (ice/thermal relief), then terminator bands.
+    lat = pick < 0.55 ? bandLat(u, 60, 88) : pick < 0.8 ? bandLat(u, -88, -60) : bandLat(u, -40, 40);
+  } else if (body === "Venus") {
+    // Venus: equatorial/mid-latitude cloud aerostat super-rotation band.
+    lat = bandLat(u, -45, 45);
   } else {
-    // Mars: low–mid latitudes (warmth, landing), occasional mid-high (ice).
+    // Mars, Jupiter, Saturn: low–mid latitudes, occasional mid-high.
     lat = pick < 0.8 ? bandLat(u, -40, 45) : bandLat(u, -65, 65);
   }
   return { lat, lon };

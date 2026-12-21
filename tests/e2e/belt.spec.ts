@@ -44,7 +44,7 @@ test("0.20.0 belt view + legend + late-game routes", async ({ page, browserName 
   await page.locator('[data-globe-mode="both"]').click();
   await page.waitForTimeout(500);
   await page.locator("#globeCard").screenshot({ path: path.join(dir, "belt-three-panels.png") });
-  const markers = ["#globeMoon", "#globeMars", "#globeBelt"];
+  const markers = ["#globeMoon", "#globeMars", "#globeBelt", "#globeVenus", "#globeMercury", "#globeJupiter", "#globeSaturn"];
   let total = 0;
   for (const g of markers) total += Number(await page.locator(g).getAttribute("data-markers") ?? 0);
   expect(total).toBe(await page.locator("#colonies .colony").count());

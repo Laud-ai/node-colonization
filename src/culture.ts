@@ -153,7 +153,8 @@ function coinedName(_v: number[], body?: string, heritage?: Record<string, numbe
     .sort((a, b) => b[1] - a[1])
     .map(([k]) => FAMILY_ROOT[k] ?? k);
   const uniq = [...new Set(roots)].slice(0, 2);
-  const adj = body === "Moon" ? "Lunar" : body === "Mars" ? "Martian" : body === "Belt" ? "Belter" : "";
+  const adjMap: Record<string, string> = { Moon: "Lunar", Mars: "Martian", Belt: "Belter", Venus: "Venusian", Mercury: "Mercurian", Jupiter: "Jovian", Saturn: "Saturnian" };
+  const adj = body ? (adjMap[body] ?? "") : "";
   if (uniq.length >= 2 && adj) return `${ethno}`; // ethnogenesis name; subtitle uses roots in tooltip
   if (uniq.length === 1 && adj) return `${ethno}`;
   return ethno;
@@ -501,12 +502,12 @@ export function tickCulture(G: GameState, helpers: {
       const lean = ruleNum(G, "bodyLean");
       if (c.body === "Moon" && c.cultureOrigin) {
         addToward(c.cultureVec, c.cultureOrigin, lean * 0.25);
-      } else if (c.body === "Mars" || c.body === "Belt") {
+      } else if (c.body !== "Moon") {
         c.cultureVec[5] = (c.cultureVec[5] ?? 0) + lean; // leading hierarchical
         c.cultureVec[6] = (c.cultureVec[6] ?? 0) + lean; // deciding top-down
         c.cultureVec[9] = (c.cultureVec[9] ?? 0) - lean; // scheduling linear
         if (c.body === "Mars") c.cultureVec[1] = (c.cultureVec[1] ?? 0) - lean * 0.5;
-        if (c.body === "Belt") {
+        if (c.body === "Belt" || c.body === "Mercury" || c.body === "Jupiter" || c.body === "Saturn") {
           c.cultureVec[7] = (c.cultureVec[7] ?? 0) - lean * 0.5; // task-trust
           c.cultureVec[2] = (c.cultureVec[2] ?? 0) - lean * 0.5; // low-context
         }

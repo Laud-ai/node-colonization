@@ -1,8 +1,8 @@
 export type Alliance = "West" | "East" | "Neutral";
-export type Body = "Moon" | "Mars" | "Belt";
+export type Body = "Moon" | "Mars" | "Belt" | "Venus" | "Mercury" | "Jupiter" | "Saturn";
 
-/** Logistics reach theater (0.7.1). */
-export type LineReach = "earth" | "moon" | "mars" | "belt";
+/** Logistics reach theater (0.7.1 / 0.27.0). */
+export type LineReach = "earth" | "moon" | "mars" | "belt" | "venus" | "mercury" | "jupiter" | "saturn";
 
 export type NodeType =
   | "Resources" | "Infrastructure" | "Water" | "Oxygen" | "Food" | "Energy"

@@ -10,7 +10,7 @@ import type { Body, Colony, GameState, SolarNation } from "./types.js";
 import { ruleOn } from "./rules.js";
 import { rp } from "./nodes.js";
 import { isIndependent, INDEPENDENT_PATRON } from "./l3.js";
-import { BODY_PROGRESSION, bodyColonyCap, bodyColonyCount, nationColorForColony } from "./nation.js";
+import { activeBodies, bodyColonyCap, bodyColonyCount, nationColorForColony } from "./nation.js";
 import { resolveCultureFamily } from "./naming.js";
 import { pushLog, clearRouteOnLine, blocByName } from "./engine.js";
 
@@ -19,6 +19,10 @@ export const BODY_DEMONYMS: Record<string, string> = {
   Moon: "Lunar",
   Mars: "Martian",
   Belt: "Belt",
+  Venus: "Venusian",
+  Mercury: "Mercurian",
+  Jupiter: "Jovian",
+  Saturn: "Saturnian",
 };
 
 const SOLAR_NATION_MIN_TURN = 25;
@@ -91,7 +95,7 @@ function isBodyEligibleForSolarNation(G: GameState, body: Body): boolean {
   const count = bodyColonyCount(G, body);
   const cap = bodyColonyCap(G, body);
   if (Number.isFinite(cap) && count >= Math.max(4, Math.floor(cap * 0.75))) return true;
-  const matureMin = body === "Belt" ? 4 : 6;
+  const matureMin = body === "Moon" || body === "Mars" ? 6 : 4;
   return count >= matureMin;
 }
 
@@ -266,7 +270,7 @@ function tryFormSolarNation(G: GameState, rng: Rng): boolean {
   const last = G.lastSolarNationTurn ?? -999;
   if (G.turn - last < SOLAR_NATION_COOLDOWN) return false;
 
-  for (const body of BODY_PROGRESSION) {
+  for (const body of activeBodies(G)) {
     if (!isBodyEligibleForSolarNation(G, body)) continue;
     const pool = G.colonies.filter((c) => {
       if (c.body !== body || c.nomad) return false;

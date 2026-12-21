@@ -17,7 +17,7 @@ import { chance, type Rng } from "./rng.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { colonyLevel, rp, strainOf } from "./nodes.js";
 import { isIndependent, freeOwnNonBaseLines } from "./l3.js";
-import { canFoundMars, canFoundBelt, beltReachOf, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus, BODY_PROGRESSION, bodyHasRoom, resolveFoundingBody } from "./nation.js";
+import { canFoundMars, canFoundBelt, canFoundOnBody, beltReachOf, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus, activeBodies, bodyHasRoom, resolveFoundingBody } from "./nation.js";
 import { tryFeedNewColony } from "./v080.js";
 import {
   pushLog, makeColony, foundingTax, isUncappedFounder, socialAffinity, rollSpecialtyRequiresForPatron, tryFound,
@@ -31,14 +31,12 @@ export function colonizationOn(G: GameState): boolean {
 
 const ownCols = (G: GameState, bloc: string) => G.colonies.filter((c) => c.patron === bloc && !c.nomad);
 function bodyOpen(G: GameState, bloc: string, body: Body): boolean {
-  if (body === "Moon") return true;
-  if (body === "Mars") return canFoundMars(G, bloc, socialAffinity);
-  return canFoundBelt(G, bloc);
+  return canFoundOnBody(G, bloc, body, socialAffinity);
 }
 /** Rival colonies on reachable bodies where the bloc has no colony. */
 export function rivalPull(G: GameState, bloc: string): number {
   let n = 0;
-  for (const body of BODY_PROGRESSION) {
+  for (const body of activeBodies(G)) {
     if (ownCols(G, bloc).some((c) => c.body === body) || !bodyOpen(G, bloc, body) || !bodyHasRoom(G, body)) continue;
     n += G.colonies.filter((c) => c.body === body && c.patron !== bloc && !c.nomad).length;
   }
@@ -128,7 +126,11 @@ export function foundFor(G: GameState, b: EarthBloc, rng: Rng, o: { body?: Body;
 function daughterBody(G: GameState, p: Colony): Body {
   const has = (body: Body) => ownCols(G, p.patron).some((c) => c.body === body);
   if (p.body === "Moon" && !has("Mars") && canFoundMars(G, p.patron, socialAffinity)) return "Mars";
+  if (p.body === "Moon" && !has("Venus") && canFoundOnBody(G, p.patron, "Venus", socialAffinity)) return "Venus";
+  if (p.body === "Venus" && !has("Mercury") && canFoundOnBody(G, p.patron, "Mercury", socialAffinity)) return "Mercury";
   if (p.body === "Mars" && !has("Belt") && beltReachOf(G, p)) return "Belt";
+  if (p.body === "Belt" && !has("Jupiter") && canFoundOnBody(G, p.patron, "Jupiter", socialAffinity)) return "Jupiter";
+  if (p.body === "Jupiter" && !has("Saturn") && canFoundOnBody(G, p.patron, "Saturn", socialAffinity)) return "Saturn";
   return p.body;
 }
 function daughterLine(p: Colony) {

@@ -11,14 +11,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { clampLevel, drawHudIcon, worldPlaneSize } from "./hudIcon.js";
 import { drawAlertRing, drawPinHead, stemHeight } from "./pinIcon.js";
-import type { NodeType } from "../types.js";
+import type { Body, NodeType } from "../types.js";
 import moonUrl from "./textures/moon.jpg?url";
 import marsUrl from "./textures/mars.jpg?url";
 import ceresUrl from "./textures/ceres.jpg?url";
 import vestaUrl from "./textures/vesta.jpg?url";
 import { BELT_RING_RADIUS, BELT_ROCKS, type BeltRockDef } from "./beltRocks.js";
 
-export type GlobeBody = "Moon" | "Mars" | "Belt";
+export type GlobeBody = Body;
 export type MarkerStyle = "pin" | "glyph";
 export interface GlobeMarker {
   id: string; lat: number; lon: number; level: number; color: string;
@@ -43,7 +43,69 @@ const HUD_CANVAS = 128;
 /** Game view is smaller on screen than the Sep 1 globe; enlarge glyphs a bit. */
 const MARKER_SCALE = 1.5;
 const OUT = new THREE.Vector3(0, 0, 1);
-const TEXTURES: Record<"Moon" | "Mars", string> = { Moon: moonUrl, Mars: marsUrl };
+const TEXTURES: Partial<Record<GlobeBody, string>> = { Moon: moonUrl, Mars: marsUrl };
+const BASE_COLORS: Record<GlobeBody, number> = {
+  Moon: 0x8a8a8a, Mars: 0x8a4a32, Belt: 0x6f6a62,
+  Venus: 0xd4a44a, Mercury: 0x7b7874, Jupiter: 0xc89a6a, Saturn: 0xdcc58d,
+};
+/** 0.27.0: Crisp deterministic procedural equirectangular textures for Venus, Mercury, Jupiter, Saturn. */
+function makeProceduralPlanetTexture(body: GlobeBody): THREE.CanvasTexture {
+  const W = 512, H = 256;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d")!;
+  const rnd = lcg(body === "Venus" ? 101 : body === "Mercury" ? 202 : body === "Jupiter" ? 303 : 404);
+  if (body === "Venus") {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#b8822e"); g.addColorStop(0.25, "#dfa94c"); g.addColorStop(0.5, "#eccb7f");
+    g.addColorStop(0.75, "#d89f44"); g.addColorStop(1, "#a97428");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 42; i++) {
+      const y = rnd() * H, h = 4 + rnd() * 16;
+      ctx.fillStyle = i % 2 ? "rgba(255,238,185,0.22)" : "rgba(155,96,24,0.18)";
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= W; x += 32) ctx.lineTo(x, y + Math.sin(x * 0.025 + i) * 7);
+      ctx.lineTo(W, y + h); ctx.lineTo(0, y + h); ctx.closePath(); ctx.fill();
+    }
+  } else if (body === "Mercury") {
+    ctx.fillStyle = "#797671"; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 140; i++) {
+      const x = rnd() * W, y = rnd() * H, r = 2 + rnd() * 16;
+      ctx.fillStyle = rnd() < 0.5 ? "rgba(52,50,47,0.45)" : "rgba(158,154,146,0.32)";
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "rgba(195,190,180,0.35)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, Math.PI * 2); ctx.stroke();
+    }
+  } else if (body === "Jupiter") {
+    const bands = ["#7d5942", "#c8a882", "#e3d4be", "#b97a4f", "#dfc7a4", "#9f5a38", "#e8dac6", "#c49468", "#8f593b", "#d8c3a5", "#76543e"];
+    bands.forEach((col, i) => {
+      const y0 = (i / bands.length) * H, bh = H / bands.length + 2;
+      ctx.fillStyle = col; ctx.fillRect(0, y0, W, bh);
+    });
+    for (let i = 0; i < 36; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,244,226,0.16)" : "rgba(120,58,32,0.16)";
+      ctx.fillRect(0, rnd() * H, W, 2 + rnd() * 6);
+    }
+    // Great Red Spot
+    ctx.fillStyle = "rgba(182,78,48,0.85)";
+    ctx.beginPath(); ctx.ellipse(W * 0.62, H * 0.64, 28, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(240,210,175,0.6)"; ctx.lineWidth = 2; ctx.stroke();
+  } else {
+    // Saturn: pale champagne-gold subtle bands
+    const bands = ["#9f8e64", "#cbb57f", "#e6d4a2", "#d8c188", "#efe2b9", "#d5bd82", "#c2aa72", "#a59264"];
+    bands.forEach((col, i) => {
+      ctx.fillStyle = col; ctx.fillRect(0, (i / bands.length) * H, W, H / bands.length + 2);
+    });
+    for (let i = 0; i < 24; i++) {
+      ctx.fillStyle = i % 2 ? "rgba(255,249,224,0.14)" : "rgba(140,118,74,0.12)";
+      ctx.fillRect(0, rnd() * H, W, 2 + rnd() * 5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 const ROCK_TEXTURES: Record<string, string> = { Ceres: ceresUrl, Vesta: vestaUrl };
 /** 0.20.0 belt: pins lift less above a small rock (world units per unit stem height). */
 const BELT_STEM = 0.55;
@@ -154,9 +216,20 @@ export class GlobeView {
     this.scene.add(this.group, makeStars(1600));
     this.sphere = new THREE.Mesh(
       new THREE.SphereGeometry(body === "Belt" ? 0.001 : RADIUS, body === "Belt" ? 4 : 96, body === "Belt" ? 4 : 64),
-      new THREE.MeshBasicMaterial({ color: body === "Moon" ? 0x8a8a8a : 0x8a4a32 }),
+      new THREE.MeshBasicMaterial({ color: BASE_COLORS[body] ?? 0x8a8a8a }),
     );
-    if (body === "Belt") { this.sphere.visible = false; this.buildBelt(); } else this.group.add(this.sphere);
+    if (body === "Belt") {
+      this.sphere.visible = false; this.buildBelt();
+    } else {
+      this.group.add(this.sphere);
+      if (body === "Saturn") {
+        const ringGeo = new THREE.RingGeometry(1.32, 2.05, 72);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xdcc796, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2 - 0.32;
+        this.group.add(ring);
+      }
+    }
 
     this.controls.addEventListener("start", () => { this.userMoved = true; });
     this.canvas.addEventListener("pointerdown", (e) => { this.down = { x: e.clientX, y: e.clientY }; });
@@ -192,7 +265,15 @@ export class GlobeView {
       }
       return;
     }
-    new THREE.TextureLoader().load(TEXTURES[this.body], (t) => {
+    const texUrl = TEXTURES[this.body];
+    if (!texUrl) {
+      const t = makeProceduralPlanetTexture(this.body);
+      const mat = this.sphere.material as THREE.MeshBasicMaterial;
+      mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
+      this.el.dataset.texture = "loaded";
+      return;
+    }
+    new THREE.TextureLoader().load(texUrl, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
       const mat = this.sphere.material as THREE.MeshBasicMaterial;

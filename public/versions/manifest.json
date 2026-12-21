@@ -1,9 +1,16 @@
 {
-  "live": "0.26.0",
+  "live": "0.27.0",
   "versions": [
     {
+      "version": "0.27.0",
+      "summary": "More bodies: Venus, Mercury & outer moons",
+      "available": true,
+      "date": "2026-12-21",
+      "path": "versions/0.27.0/index.html"
+    },
+    {
       "version": "0.26.0",
-      "summary": "Body colony limits & Solar Nations",
+      "summary": "Node Colonization `0.26.0` — Body Colony Limits & Solar Nations",
       "available": true,
       "date": "2026-12-21",
       "path": "versions/0.26.0/index.html"

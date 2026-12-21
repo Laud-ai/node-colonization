@@ -43,6 +43,7 @@ function defaults(): Record<string, WinLayout> {
 let floating = false;
 let fl: FloatLayout = {};
 let ro: ResizeObserver | null = null;
+let barRo: ResizeObserver | null = null;
 const RS_DIRS = ["n", "s", "e", "w", "ne", "nw", "se", "sw"];
 function store(): Storage | null { try { return window.localStorage; } catch { return null; } }
 function viewport(): Viewport {
@@ -58,12 +59,26 @@ function floatDefaults(): FloatLayout {
   return defaultLayout(ids, sides, open, viewport());
 }
 export function isFloating(): boolean { return floating; }
+export function syncTopbarHeight(): void {
+  if (!floating) return;
+  const bar = document.querySelector<HTMLElement>("#playScreen .topbar");
+  const top = bar ? Math.ceil(bar.getBoundingClientRect().bottom) : 0;
+  if (top > 0) document.getElementById("playScreen")?.style.setProperty("--menubar-h", `${top}px`);
+}
 /** Switch between the 0.14 docked layout and 0.22.0 floating windows over a full-screen map. */
 export function setFloating(on: boolean): void {
   if (on === floating || !wins.length) return;
   floating = on;
   document.getElementById("playScreen")?.classList.toggle("floating", on);
-  if (on) fl = loadLayout(store(), floatDefaults(), viewport());
+  if (on) {
+    fl = loadLayout(store(), floatDefaults(), viewport());
+    const bar = document.querySelector<HTMLElement>("#playScreen .topbar");
+    if (bar && typeof ResizeObserver !== "undefined") {
+      barRo?.disconnect();
+      barRo = new ResizeObserver(() => syncTopbarHeight());
+      barRo.observe(bar);
+    }
+  }
   apply();
 }
 export function resetFloatLayout(): void { fl = floatDefaults(); saveLayout(store(), fl); apply(); }

@@ -71,7 +71,7 @@ import {
   FOUNDING_COOLDOWN_TURNS, MOON_SOFT_CAP, SOLAR_BLOC_COOLDOWN_TURNS,
   MARS_MOON_MIN_COLONIES, MARS_MOON_RP_SUM,
   foundingBody, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus,
-  BODY_SPECS, BODY_PROGRESSION, bodyColonyCount, bodyColonyCap, bodyHasRoom, resolveFoundingBody,
+  BODY_SPECS, CORE_BODIES, BODY_PROGRESSION, activeBodies, bodySpecOf, bodyColonyCount, bodyColonyCap, bodyHasRoom, canFoundOnBody, nationThrustReachFor, resolveFoundingBody,
   nationColorForColony, nationColorForEarth, nationRpEarth, sameNation, allNationRp,
   leadingNation, canFoundMars, hasStrongLunarBasis, hasLunarAllyFeed,
   nationMoonColonies, hasLogisticsExportCapacity,
@@ -280,12 +280,18 @@ export function makeColony(G: GameState, cfg: {
   culture: string[]; ideology: string[]; name?: string; liegeId?: string | null;
   rng?: Rng;
 }): Colony {
-  // 0.20.0 asteroid mining: belt colonies favour Thrust / Production / Resources / Logistics (specialty ×2)
-  const beltRich = cfg.body === "Belt" && !!G.rules && ruleOn(G, "beltRichSpecialty");
-  if (beltRich) {
-    const opts: NodeType[] = ["Thrust", "Production", "Resources", "Logistics"];
+  // 0.20.0 / 0.27.0 rich specialty niche: Belt / Mercury / Jupiter / Saturn yield ×2; Venus favours Energy/Science/Terraforming/Production
+  const bSpec = bodySpecOf(cfg.body);
+  const beltRich = (cfg.body === "Belt" && !!G.rules && ruleOn(G, "beltRichSpecialty"))
+    || (!!bSpec?.extended && !!bSpec.richSpecialties?.length && !!G.rules && ruleOn(G, "moreBodies"));
+  if (beltRich && bSpec?.richSpecialties?.length) {
+    const opts = bSpec.richSpecialties;
     const sp = cfg.rng ? pick(cfg.rng, opts) : opts[G.nextColonyId % opts.length]!;
     cfg = { ...cfg, specialty: sp, requires: cfg.requires === sp ? "Oxygen" : cfg.requires };
+  } else if (cfg.body === "Venus" && G.rules && ruleOn(G, "moreBodies")) {
+    const opts: NodeType[] = ["Energy", "Science", "Terraforming", "Production"];
+    const sp = cfg.rng ? pick(cfg.rng, opts) : opts[G.nextColonyId % opts.length]!;
+    cfg = { ...cfg, specialty: sp, requires: cfg.requires === sp ? "Water" : cfg.requires };
   }
   const c: Colony = {
     id: `c${G.nextColonyId++}`,
@@ -334,7 +340,7 @@ export function createGame(seed: number, rng?: Rng): GameState {
   const r = rng ?? mulberry32(seed);
   const gameMode: GameMode = "random";
   const G: GameState = {
-    turn: 1, seed, gameMode, blocs: [], colonies: [], bodyTF: { Moon: 0, Mars: 0, Belt: 0 },
+    turn: 1, seed, gameMode, blocs: [], colonies: [], bodyTF: { Moon: 0, Mars: 0, Belt: 0, Venus: 0, Mercury: 0, Jupiter: 0, Saturn: 0 },
     log: [], nameSerial: {}, nextColonyId: 1, pendingFoundings: [], turnAnnouncements: [],
     alliancePressure: {}, lastFoundTurn: -999, lastSolarBlocTurn: -999,
     independenceThreshold: DEFAULT_INDEPENDENCE_THRESHOLD,
@@ -579,8 +585,9 @@ export function develop(G: GameState, c: Colony, rng: Rng): void {
     pushLog(G, `${c.name} opens logistics works (+1 line).`);
   }
   c.requires = pick(rng, NODES.filter((n) => n !== got));
-  if (got === "Terraforming" && c.body === "Belt") {
-    pushLog(G, `${c.name} develops Terraforming, but the Belt holds no atmosphere (no effect).`);
+  const devSpec = bodySpecOf(c.body);
+  if (got === "Terraforming" && devSpec && !devSpec.tfCapable) {
+    pushLog(G, `${c.name} develops Terraforming, but ${c.body} holds no terraformable atmosphere (no effect).`);
   } else if (got === "Terraforming") {
     G.bodyTF[c.body] = (G.bodyTF[c.body] || 0) + 1;
     pushLog(G, `${c.name} terraforms ${c.body}. Body quality is now ${G.bodyTF[c.body]}.`, true);
@@ -1289,8 +1296,8 @@ export function cancelLogisticsImport(G: GameState, actor: Colony, lineId: strin
 /** Raw sources (availability only; no East/West or Subversion filters). */
 /** 0.18.0 `marsMoonOnlyImports`: Mars colonies never trade with Earth directly. */
 export function marsEarthless(G: GameState, c: Colony): boolean {
-  if (c.body === "Belt") return true; // 0.20.0: the belt imports only from Mars
-  return c.body === "Mars" && !!G.rules && ruleOn(G, "marsMoonOnlyImports");
+  if (c.body === "Belt" || c.body === "Mercury" || c.body === "Jupiter" || c.body === "Saturn") return true;
+  return (c.body === "Mars" || c.body === "Venus") && !!G.rules && ruleOn(G, "marsMoonOnlyImports");
 }
 
 export function findSourcesRaw(G: GameState, actor: Colony, node: NodeType): TradeSource[] {
@@ -1842,7 +1849,7 @@ export function refreshBeltReach(G: GameState): void {
     for (const l of c.logisticsLines) {
       const owner = l.kind === "borrowed" && l.borrowedFrom ? l.borrowedFrom.colonyId : c.id;
       // a belt colony's base line is the founding ship: it always reaches Mars
-      const v = (c.body === "Belt" && l.kind === "base") || (ok.get(owner) ?? false);
+      const v = ((c.body === "Belt" || c.body === "Mercury" || c.body === "Jupiter" || c.body === "Saturn") && l.kind === "base") || (ok.get(owner) ?? false);
       if (v) l.beltOk = true; else if (l.beltOk) delete l.beltOk;
     }
   }
@@ -1891,7 +1898,11 @@ export function cleanup(G: GameState, _rng?: Rng): void {
 function flushFoundings(G: GameState): void {
   G.turnAnnouncements = [];
   for (const f of G.pendingFoundings) {
-    const bodyName = f.body === "Moon" ? "the Moon" : f.body === "Belt" ? "the asteroid belt" : "Mars";
+    const bodyNames: Record<Body, string> = {
+      Moon: "the Moon", Mars: "Mars", Belt: "the asteroid belt",
+      Venus: "Venus", Mercury: "Mercury", Jupiter: "the Jovian moons", Saturn: "the Saturnian moons",
+    };
+    const bodyName = bodyNames[f.body] ?? f.body;
     const msg = `${f.patron} founded ${f.colonyName} on ${bodyName}.`;
     G.turnAnnouncements.push(msg);
     pushLog(G, msg, true);
@@ -2704,8 +2715,8 @@ export {
   tryFeedNewColony, tryRelationFoundSolarBloc, maybeVitalRouteCuts, tagRouteVital,
   unfairExtractionFervorDelta, onVitalIntraNationCancel, cultureIdeologyAffinity,
   solarBlocNameFromLiege,
-  // 0.26.0
-  BODY_SPECS, BODY_PROGRESSION, bodyColonyCount, bodyColonyCap, bodyHasRoom, resolveFoundingBody,
+  // 0.26.0 / 0.27.0
+  BODY_SPECS, CORE_BODIES, BODY_PROGRESSION, activeBodies, bodySpecOf, bodyColonyCount, bodyColonyCap, bodyHasRoom, canFoundOnBody, nationThrustReachFor, resolveFoundingBody,
   tickSolarNations, solarNationAffinity, buildSolarNationName,
   // L4 / 0.9.0
   setIndependenceThreshold, independenceThresholdOf, hasHealth, isBodyLivable,

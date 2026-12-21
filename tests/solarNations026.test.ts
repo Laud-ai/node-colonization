@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   createGame, runTurn, makeColony, grantColonyImport,
-  BODY_SPECS, BODY_PROGRESSION, bodyColonyCount, bodyColonyCap, bodyHasRoom, resolveFoundingBody,
+  BODY_SPECS, CORE_BODIES, BODY_PROGRESSION, bodyColonyCount, bodyColonyCap, bodyHasRoom, resolveFoundingBody,
   tickSolarNations, solarNationAffinity, buildSolarNationName, socialAffinity,
 } from "../src/engine.js";
 import { foundFor, colonizationPhase } from "../src/colonize.js";
@@ -18,8 +18,8 @@ const OFF026 = {
 
 describe("0.26.0 Body Colony Limits & Solar Nations", () => {
   it("BODY_SPECS & BODY_PROGRESSION are data-driven and enforce configurable caps strictly", () => {
-    assert.deepEqual(BODY_PROGRESSION, ["Moon", "Mars", "Belt"]);
-    assert.equal(BODY_SPECS.length, 3);
+    assert.deepEqual(CORE_BODIES, ["Moon", "Mars", "Belt"]);
+    assert.ok(BODY_SPECS.length >= 3);
 
     const rng = mulberry32(42);
     const G = createGame(42, rng);

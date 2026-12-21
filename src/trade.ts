@@ -32,29 +32,52 @@ export const EAST_IDEOLOGIES = new Set([
 export const WEST_CULTURES = new Set(["American", "Corporate American", "European", "Commonwealth"]);
 export const EAST_CULTURES = new Set(["Chinese", "Corporate Chinese", "Russian"]);
 
-export function reachForBody(body: Body): "earth" | "moon" | "mars" | "belt" {
-  return body === "Moon" ? "moon" : body === "Belt" ? "belt" : "mars";
+export function reachForBody(body: Body): import("./types.js").LineReach {
+  const m: Record<Body, import("./types.js").LineReach> = {
+    Moon: "moon", Mars: "mars", Belt: "belt",
+    Venus: "venus", Mercury: "mercury", Jupiter: "jupiter", Saturn: "saturn",
+  };
+  return m[body] ?? "mars";
 }
 
-export function reachForLogisticsImport(source: TradeSourceLike): "earth" | "moon" | "mars" | "belt" {
+export function reachForLogisticsImport(source: TradeSourceLike): import("./types.js").LineReach {
   if (source.kind === "earth") return "earth";
   return reachForBody(source.colony.body);
 }
 
 /**
- * Reach matrix:
- * - earth: Earth↔Moon only (also Earth→Mars when the line sits on Mars)
- * - moon:  Earth↔Moon and Moon↔Mars (+ Moon-local)
- * - mars:  Moon↔Mars and Mars-local — never Earth↔Moon
+ * Reach matrix (0.7.1 / 0.20.0 / 0.27.0).
  */
 export function reachSupports(
-  reach: "earth" | "moon" | "mars" | "belt",
+  reach: import("./types.js").LineReach,
   from: "Earth" | Body,
   to: Body,
-  /** 0.20.0 Thrust reach of the line (owner/lender Thrust ≥ threshold, or a depot). */
+  /** 0.20.0 / 0.27.0 Thrust reach of the line (owner/lender Thrust ≥ threshold, or a depot). */
   beltOk = false,
 ): boolean {
-  // 0.20.0 asteroid belt: only Mars ↔ Belt, on a Mars/Belt line with Thrust reach (never Earth/Moon, never Belt↔Belt)
+  if (from === "Saturn" || to === "Saturn") {
+    if (from === to) return reach === "saturn";
+    const other = from === "Saturn" ? to : from;
+    return (other === "Jupiter" || other === "Belt") && (reach === "saturn" || reach === "jupiter" || reach === "belt") && (beltOk || reach === "saturn");
+  }
+  if (from === "Jupiter" || to === "Jupiter") {
+    if (from === to) return reach === "jupiter";
+    const other = from === "Jupiter" ? to : from;
+    return (other === "Belt" || other === "Mars") && (reach === "jupiter" || reach === "belt" || reach === "mars") && (beltOk || reach === "jupiter");
+  }
+  if (from === "Mercury" || to === "Mercury") {
+    if (from === to) return reach === "mercury";
+    const other = from === "Mercury" ? to : from;
+    return (other === "Venus" || other === "Moon") && (reach === "mercury" || reach === "venus" || reach === "moon") && (beltOk || reach === "mercury");
+  }
+  if (from === "Venus" || to === "Venus") {
+    if (from === "Earth") return reach === "earth";
+    if (from === to) return reach === "venus" || reach === "moon";
+    const other = from === "Venus" ? to : from;
+    if (other === "Moon") return reach === "moon" || reach === "venus";
+    if (other === "Mars") return reach === "venus" || reach === "mars";
+    return false;
+  }
   if (from === "Belt" || to === "Belt") {
     const other = from === "Belt" ? to : from;
     return other === "Mars" && (reach === "mars" || reach === "belt") && beltOk;

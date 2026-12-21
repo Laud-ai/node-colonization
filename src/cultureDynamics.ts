@@ -25,7 +25,7 @@ import { cultureOn, dominantHeritage, normalizeHeritage, syncCultureTags, values
 const INDEP = "Independent";
 const on = (G: GameState, id: string) => !!G.rules && ruleOn(G, id);
 const famOf = (o: string) => ORIGIN_FAMILY[o] ?? o;
-const BODY_ADJ: Record<string, string> = { Moon: "Lunar", Mars: "Martian", Belt: "Belter" };
+const BODY_ADJ: Record<string, string> = { Moon: "Lunar", Mars: "Martian", Belt: "Belter", Venus: "Venusian", Mercury: "Mercurian", Jupiter: "Jovian", Saturn: "Saturnian" };
 // ideology axis indices (ideologyData AXES) and display flips (display = flip ? −raw : raw)
 const I_REP = 1, I_POW = 2, I_IMM = 5, I_CTRL = 7, I_REL = 9, I_MOR = 10;
 const FLIP = [true, true, false, true, false, false, true, true, true, true, true, false];

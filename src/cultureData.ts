@@ -225,7 +225,7 @@ export const CULTURE_MODIFIERS: { axis: number; pos: string; neg: string }[] = [
   { axis: 9, pos: "Flexible-Time", neg: "Linear-Time" },
 ];
 
-export const BODY_ETHNONYM: Record<string, string> = { Moon: "Selenites", Mars: "Areans", Belt: "Belters" };
+export const BODY_ETHNONYM: Record<string, string> = { Moon: "Selenites", Mars: "Areans", Belt: "Belters", Venus: "Cythereans", Mercury: "Hermeans", Jupiter: "Jovians", Saturn: "Kronians" };
 export const FAMILY_ROOT: Record<string, string> = {
   American: "Anglo", "Corporate American": "Anglo", Chinese: "Sino", "Corporate Chinese": "Sino",
   European: "Euro", Russian: "Russo", Commonwealth: "Anglo", Latin: "Hispanic",

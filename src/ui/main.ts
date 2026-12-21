@@ -4,6 +4,7 @@ import { solarMapSvg } from "./flags.js";
 import { flagDesignToSvg } from "../flagDesign.js";
 import { flagGalleryHtml } from "./flagGallery.js";
 import { SiteBook } from "./colonySites.js";
+import type { Body } from "../types.js";
 import type { GlobeMarker, GlobeRoute, GlobeView, MarkerStyle } from "./globe.js";
 import { NODE_COLORS } from "../nodes.js";
 import { SPECIALTY_CODE } from "./pinIcon.js";
@@ -190,6 +191,7 @@ function render(): void {
     leadEl.hidden = parts.length === 0;
   }
   renderBlocs(snap);
+  renderBodyCapPills(snap);
   renderIndependents(snap);
   renderColonies(snap);
   renderSolarMap(snap);
@@ -269,9 +271,53 @@ function renderSolarMap(snap: UiSnapshot): void {
 }
 // --- 0.13.0 Moon / Mars globes (render reads the UI snapshot only) ---
 let sites: SiteBook | null = null;
-let globes: { Moon: GlobeView; Mars: GlobeView; Belt: GlobeView } | null = null;
-const allGlobes = (): GlobeView[] => (globes ? [globes.Moon, globes.Mars, globes.Belt] : []);
+const ALL_BODIES: readonly Body[] = ["Moon", "Mars", "Belt", "Venus", "Mercury", "Jupiter", "Saturn"];
+const BODY_DOT_COLORS: Record<Body, string> = {
+  Moon: "#9a968c", Mars: "#b5523b", Belt: "#6f6a62",
+  Venus: "#d4a44a", Mercury: "#7b7874", Jupiter: "#c89a6a", Saturn: "#dcc58d",
+};
+let GlobeViewCtor: (typeof import("./globe.js"))["GlobeView"] | null = null;
+let globes: Partial<Record<Body, GlobeView>> | null = null;
+const allGlobes = (): GlobeView[] => (globes ? Object.values(globes).filter((g): g is GlobeView => !!g) : []);
 let globesLoading = false;
+function ensureGlobe(body: Body): GlobeView | undefined {
+  if (!globes || !GlobeViewCtor) return undefined;
+  if (!globes[body]) {
+    const slot = document.getElementById("globe" + body);
+    if (!slot) return undefined;
+    const g = new GlobeViewCtor(slot, body, selectFromGlobe);
+    g.setStyle(markerStyle);
+    globes[body] = g;
+  }
+  return globes[body];
+}
+function setGlobeMode(mode: string): void {
+  const btn = document.querySelector<HTMLElement>(`.globe-modes [data-globe-mode="${mode}"]`);
+  if (!btn) return;
+  document.querySelectorAll(".globe-modes [data-globe-mode]").forEach((b) => b.classList.toggle("selected", b === btn));
+  $("globeWrap").className = `globe-wrap mode-${mode}`;
+  const bodyCap = (mode.charAt(0).toUpperCase() + mode.slice(1)) as Body;
+  if (ALL_BODIES.includes(bodyCap)) ensureGlobe(bodyCap);
+  allGlobes().forEach((g) => g.refit());
+  if (session) renderGlobes(session.snapshot());
+}
+function renderBodyCapPills(snap: UiSnapshot): void {
+  const el = document.getElementById("bodyCapPills");
+  if (!el) return;
+  const visible = snap.bodyCaps.filter((b) => b.body === "Moon" || b.body === "Mars" || b.body === "Belt" || b.count > 0);
+  el.innerHTML = visible.map((b) => {
+    const full = b.cap !== null && b.count >= b.cap;
+    const label = b.cap !== null ? `${b.body} ${b.count}/${b.cap}` : `${b.body} ${b.count}`;
+    return `<button type="button" class="body-pill${full ? " full" : ""}" data-body-pill="${b.body.toLowerCase()}" title="Switch 3D view to ${b.body}"><span class="dot" style="background:${BODY_DOT_COLORS[b.body]}"></span>${label}</button>`;
+  }).join("");
+  document.querySelectorAll<HTMLElement>("[data-ext-body]").forEach((btn) => {
+    btn.hidden = !snap.moreBodies;
+  });
+}
+document.getElementById("bodyCapPills")?.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest("[data-body-pill]") as HTMLElement | null;
+  if (btn?.dataset.bodyPill) setGlobeMode(btn.dataset.bodyPill);
+});
 let markerStyle: MarkerStyle = (() => { try { return localStorage.getItem("nc.markerStyle") === "glyph" ? "glyph" : "pin"; } catch { return "pin"; } })();
 let showRoutes = (() => { try { return localStorage.getItem("nc.routes") !== "off"; } catch { return true; } })();
 function syncRoutesButton(): void {
@@ -310,6 +356,7 @@ function renderGlobes(snap: UiSnapshot): void {
       globesLoading = true;
       $("globeStatus").textContent = "Loading globes…";
       import("./globe.js").then(({ GlobeView }) => {
+        GlobeViewCtor = GlobeView;
         globes = {
           Moon: new GlobeView($("globeMoon"), "Moon", selectFromGlobe), Mars: new GlobeView($("globeMars"), "Mars", selectFromGlobe),
           Belt: new GlobeView($("globeBelt"), "Belt", selectFromGlobe),
@@ -327,7 +374,7 @@ function renderGlobes(snap: UiSnapshot): void {
   }
   if (!sites || sites.seed !== snap.seed) sites = new SiteBook(snap.seed);
   const placed = sites.place(snap.colonies.map((c) => ({ id: c.id, body: c.body })));
-  const by: Record<"Moon" | "Mars" | "Belt", GlobeMarker[]> = { Moon: [], Mars: [], Belt: [] };
+  const by: Record<Body, GlobeMarker[]> = { Moon: [], Mars: [], Belt: [], Venus: [], Mercury: [], Jupiter: [], Saturn: [] };
   for (const c of snap.colonies) {
     const site = placed.get(c.id)!;
     const ideo = c.ideology.length ? c.ideology.join(" / ") : "—";
@@ -361,11 +408,11 @@ function renderGlobes(snap: UiSnapshot): void {
       ],
     });
   }
-  globes.Moon.update(by.Moon, snap.selectedId);
-  globes.Mars.update(by.Mars, snap.selectedId);
-  globes.Belt.update(by.Belt, snap.selectedId);
-  // 0.14.1 trade routes on the bodies
-  const rt: Record<"Moon" | "Mars" | "Belt", GlobeRoute[]> = { Moon: [], Mars: [], Belt: [] };
+  for (const b of ALL_BODIES) {
+    if (globes[b]) globes[b]!.update(by[b], snap.selectedId);
+    else { const slot = document.getElementById("globe" + b); if (slot) slot.dataset.markers = String(by[b].length); }
+  }
+  const rt: Record<Body, GlobeRoute[]> = { Moon: [], Mars: [], Belt: [], Venus: [], Mercury: [], Jupiter: [], Saturn: [] };
   const fan = new Map<string, number>();
   const nextFan = (id: string) => { const n = fan.get(id) ?? 0; fan.set(id, n + 1); return n; };
   for (const r of snap.routes) {
@@ -385,15 +432,15 @@ function renderGlobes(snap: UiSnapshot): void {
     });
     if (r.fromKind === "colony" && r.fromBody !== "Earth") {
       const from = placed.get(r.fromId);
-      if (from) rt[r.fromBody as "Moon" | "Mars" | "Belt"].push({
+      if (from) rt[r.fromBody as Body].push({
         id: r.id + ":out", kind: "outer", color, a: from, inbound: false, twoWay: !!r.counterNode, otherBody: r.toBody,
         flagSvg: flagDesignToSvg(r.toFlag, 30, 20), label: `${r.toName} · ${r.node}${counter}`, fanIndex: nextFan(r.fromId),
       });
     }
   }
-  globes.Moon.setRoutes(groupOuter(rt.Moon), showRoutes);
-  globes.Mars.setRoutes(groupOuter(rt.Mars), showRoutes);
-  globes.Belt.setRoutes(groupOuter(rt.Belt), showRoutes);
+  for (const b of ALL_BODIES) {
+    if (globes[b]) globes[b]!.setRoutes(groupOuter(rt[b]), showRoutes);
+  }
 }
 /**
  * 0.20.0 late-game label crowding: outer routes of one colony to the same body in the same direction
@@ -424,9 +471,7 @@ function groupOuter(routes: GlobeRoute[]): GlobeRoute[] {
 document.querySelector(".globe-modes")?.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest("[data-globe-mode]") as HTMLElement | null;
   if (!btn?.dataset.globeMode) return;
-  document.querySelectorAll(".globe-modes [data-globe-mode]").forEach((b) => b.classList.toggle("selected", b === btn));
-  $("globeWrap").className = `globe-wrap mode-${btn.dataset.globeMode}`;
-  allGlobes().forEach((g) => g.refit());
+  setGlobeMode(btn.dataset.globeMode);
 });
 
 // --- 0.14.0 Needs tree + suppliers ---
@@ -837,7 +882,7 @@ $("colonies").addEventListener("click", (e) => {
   if (!t?.dataset.id) return;
   session.select(t.dataset.id);
   render();
-  if (globes) { globes.Moon.focus(t.dataset.id) || globes.Mars.focus(t.dataset.id) || globes.Belt.focus(t.dataset.id); }
+  if (globes) { for (const g of allGlobes()) if (g.focus(t.dataset.id)) break; }
 });
 $("solarMap").addEventListener("click", (e) => {
   const id = (e.target as Element).getAttribute?.("data-id");

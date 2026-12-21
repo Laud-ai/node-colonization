@@ -189,9 +189,15 @@ export function rp(c: Colony, bodyTF: Record<Body, number>): number {
 export function logiAvail(c: Colony): number { return freeLineCount(c); }
 export function logiCap(c: Colony): number { return c.logisticsLines.length; }
 export function bodyModFor(_b: Body): number { return 0; }
-export function bodyLabel(body: Body): string { return body === "Moon" ? "Lunar" : body === "Belt" ? "Belt" : "Mars"; }
+export function bodyLabel(body: Body): string {
+  const m: Record<Body, string> = { Moon: "Lunar", Mars: "Mars", Belt: "Belt", Venus: "Venus", Mercury: "Mercury", Jupiter: "Jovian", Saturn: "Saturnian" };
+  return m[body] ?? body;
+}
 /** Body adjective for colony names: Moon→Lunar, Mars→Martian. */
-export function bodyAdj(body: Body): string { return body === "Moon" ? "Lunar" : body === "Belt" ? "Belter" : "Martian"; }
+export function bodyAdj(body: Body): string {
+  const m: Record<Body, string> = { Moon: "Lunar", Mars: "Martian", Belt: "Belter", Venus: "Venusian", Mercury: "Mercurian", Jupiter: "Jovian", Saturn: "Saturnian" };
+  return m[body] ?? body;
+}
 
 /** Deps of developed node n that are under-covered under stacking rules. */
 export function missingDepsOf(c: Colony, n: NodeType): NodeType[] {

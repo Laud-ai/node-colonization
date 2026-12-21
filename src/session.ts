@@ -8,7 +8,7 @@ import { flagForColony, flagForEarth } from "./flagLineage.js";
 import { needsTree, listSuppliers, type TreeNode, type Supplier } from "./needs.js";
 import { mulberry32, type Rng } from "./rng.js";
 import {
-  nationColorForColony, nationColorForEarth, nationRpEarth, leadingNation,
+  nationColorForColony, nationColorForEarth, nationRpEarth, leadingNation, activeBodies, bodyColonyCount, bodyColonyCap,
   autoAct,
   canFound,
   canBlocFound,
@@ -152,6 +152,8 @@ export interface UiSnapshot {
   turn: number; seed: number; phase: string; actingId: string | null; actingName: string | null;
   selectedId: string | null; canFound: boolean; foundingTaxHint: string | null;
   allActed: boolean; bodyTF: Record<Body, number>;
+  moreBodies: boolean;
+  bodyCaps: { body: Body; count: number; cap: number | null }[];
   blocs: BlocSnap[]; independentGroups: IndependentGroupSnap[];
   colonies: ColonySnap[]; selected: ColonySnap | null;
   moveOptions: MoveOption[]; turnAnnouncements: string[]; log: LogEntry[];
@@ -720,6 +722,11 @@ export class GameSession {
       turn: G.turn, seed: G.seed, phase: allActed ? "Ready to end" : "Colony",
       actingId, actingName: acting?.name ?? null, selectedId: selected?.id ?? null,
       canFound: canFound(G), foundingTaxHint, allActed, bodyTF: { ...G.bodyTF },
+      moreBodies: !!G.rules && ruleOn(G, "moreBodies"),
+      bodyCaps: activeBodies(G).map((b) => {
+        const cap = bodyColonyCap(G, b);
+        return { body: b, count: bodyColonyCount(G, b), cap: Number.isFinite(cap) ? cap : null };
+      }),
       blocs: G.blocs.map((b) => snapBloc(G, b)),
       independentGroups: snapIndependentGroups(G),
       colonies, selected, moveOptions,

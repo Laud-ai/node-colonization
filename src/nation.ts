@@ -1,4 +1,5 @@
 import { hasThrustReach, thrustOf } from "./l5.js";
+import { hash32 } from "./ideology.js";
 import { ruleNum, ruleOn } from "./rules.js";
 /**
  * 0.8.0 — Nation identity: Earth blocs + Independent liege groups as nations/agents.
@@ -229,21 +230,43 @@ export function leadingNation(G: GameState): NationRpEntry | null {
   return all[0] ?? null;
 }
 
-/** Data-driven per-body progression & colony-limit spec (0.26.0; extensible for 0.27.0 bodies). */
+/** Data-driven per-body progression, Thrust reach tier & colony-limit spec (0.26.0 / 0.27.0). */
 export interface BodySpec {
   id: Body;
   capRuleId: string;
   defaultCap: number;
   order: number;
+  extended?: boolean;
+  thrustTier: number;
+  stagingBodies: readonly Body[];
+  depotBody?: Body;
+  nextBodies: readonly Body[];
+  tfCapable: boolean;
+  richSpecialties?: readonly NodeType[];
+  demonym: string;
 }
 
 export const BODY_SPECS: readonly BodySpec[] = [
-  { id: "Moon", capRuleId: "moonColonyCap", defaultCap: 20, order: 0 },
-  { id: "Mars", capRuleId: "marsColonyCap", defaultCap: 18, order: 1 },
-  { id: "Belt", capRuleId: "beltColonyCap", defaultCap: 14, order: 2 },
+  { id: "Moon", capRuleId: "moonColonyCap", defaultCap: 20, order: 0, thrustTier: 0, stagingBodies: [], nextBodies: ["Mars", "Venus"], tfCapable: true, demonym: "Lunar" },
+  { id: "Mars", capRuleId: "marsColonyCap", defaultCap: 18, order: 1, thrustTier: 0, stagingBodies: ["Moon"], nextBodies: ["Belt"], tfCapable: true, demonym: "Martian" },
+  { id: "Venus", capRuleId: "venusColonyCap", defaultCap: 12, order: 1, extended: true, thrustTier: 1, stagingBodies: ["Moon"], nextBodies: ["Mercury", "Mars"], tfCapable: true, demonym: "Venusian" },
+  { id: "Mercury", capRuleId: "mercuryColonyCap", defaultCap: 10, order: 2, extended: true, thrustTier: 2, stagingBodies: ["Moon", "Venus"], depotBody: "Venus", nextBodies: [], tfCapable: false, richSpecialties: ["Energy", "Resources"], demonym: "Mercurian" },
+  { id: "Belt", capRuleId: "beltColonyCap", defaultCap: 14, order: 2, thrustTier: 1, stagingBodies: ["Mars"], depotBody: "Belt", nextBodies: ["Jupiter"], tfCapable: false, richSpecialties: ["Thrust", "Production", "Resources", "Logistics"], demonym: "Belt" },
+  { id: "Jupiter", capRuleId: "jupiterColonyCap", defaultCap: 12, order: 3, extended: true, thrustTier: 3, stagingBodies: ["Mars", "Belt"], depotBody: "Belt", nextBodies: ["Saturn"], tfCapable: false, richSpecialties: ["Water", "Science", "Thrust"], demonym: "Jovian" },
+  { id: "Saturn", capRuleId: "saturnColonyCap", defaultCap: 10, order: 4, extended: true, thrustTier: 4, stagingBodies: ["Mars", "Belt", "Jupiter"], depotBody: "Jupiter", nextBodies: [], tfCapable: false, richSpecialties: ["Thrust", "Resources", "Science"], demonym: "Saturnian" },
 ];
 
+export const CORE_BODIES: readonly Body[] = ["Moon", "Mars", "Belt"];
 export const BODY_PROGRESSION: readonly Body[] = BODY_SPECS.map((s) => s.id);
+
+export function bodySpecOf(body: Body): BodySpec | undefined {
+  return BODY_SPECS.find((s) => s.id === body);
+}
+
+export function activeBodies(G: GameState): readonly Body[] {
+  if (G.rules && ruleOn(G, "moreBodies")) return BODY_PROGRESSION;
+  return CORE_BODIES;
+}
 
 export function bodyColonyCount(G: GameState, body: Body): number {
   return G.colonies.filter((c) => c.body === body).length;
@@ -402,15 +425,62 @@ export function foundingBodyFor(
   patron: string,
   socialAffinity: SocialAffinityFn,
   liegeId?: string | null
-): "Moon" | "Mars" | "Belt" {
+): Body {
   if (!canFoundMars(G, patron, socialAffinity, liegeId)) return "Moon";
   if (moonColonyCount(G) < MOON_SOFT_CAP) return "Moon";
+  // 0.27.0: when moreBodies is on, also consider Venus / Mercury / Jupiter / Saturn once unlocked
+  if (G.rules && ruleOn(G, "moreBodies")) {
+    const mars = bodyColonyCount(G, "Mars");
+    const venus = bodyColonyCount(G, "Venus");
+    const belt = bodyColonyCount(G, "Belt");
+    const jup = bodyColonyCount(G, "Jupiter");
+    const sat = bodyColonyCount(G, "Saturn");
+    const merc = bodyColonyCount(G, "Mercury");
+    if (canFoundOnBody(G, patron, "Saturn", socialAffinity, liegeId) && bodyHasRoom(G, "Saturn") && sat < Math.max(2, jup)) return "Saturn";
+    if (canFoundOnBody(G, patron, "Jupiter", socialAffinity, liegeId) && bodyHasRoom(G, "Jupiter") && jup < Math.max(3, belt)) return "Jupiter";
+    if (canFoundOnBody(G, patron, "Mercury", socialAffinity, liegeId) && bodyHasRoom(G, "Mercury") && merc < Math.max(2, Math.floor(venus / 2))) return "Mercury";
+    if (canFoundOnBody(G, patron, "Venus", socialAffinity, liegeId) && bodyHasRoom(G, "Venus") && venus < Math.max(2, Math.floor(mars * 0.7))) return "Venus";
+  }
   // 0.20.0: with belt reach, settle the belt while it has fewer colonies than half of Mars
   if (canFoundBelt(G, patron, liegeId)) {
     const mars = G.colonies.filter((c) => c.body === "Mars").length, belt = G.colonies.filter((c) => c.body === "Belt").length;
     if (belt < Math.max(1, Math.floor(mars / 2))) return "Belt";
   }
   return "Mars";
+}
+
+function isFriendlyColony(G: GameState, c: Colony, patron: string, liegeId?: string | null): boolean {
+  if (patron === INDEPENDENT_PATRON) {
+    return !!liegeId && c.patron === INDEPENDENT_PATRON && (c.liegeId || c.id) === liegeId;
+  }
+  if (c.patron === patron) return true;
+  const all = G.blocs.find((b) => b.name === patron)?.alliance;
+  return !!all && all !== "Neutral" && !isIndependent(c) && G.blocs.find((b) => b.name === c.patron)?.alliance === all;
+}
+
+/** 0.27.0: Effective Thrust reach of a nation toward an extended body (staging max Thrust + depot +1 + network bonus up to +2). */
+export function nationThrustReachFor(
+  G: GameState,
+  patron: string,
+  body: Body,
+  liegeId?: string | null
+): number {
+  const spec = bodySpecOf(body);
+  if (!spec || spec.thrustTier <= 0) return 99;
+  const staging = G.colonies.filter((c) => !c.nomad && spec.stagingBodies.includes(c.body) && isFriendlyColony(G, c, patron, liegeId));
+  if (!staging.length) return 0;
+  let maxT = 0;
+  let thrustCols = 0;
+  for (const c of staging) {
+    const t = thrustOf(c);
+    if (t > maxT) maxT = t;
+    if (t >= 1) thrustCols++;
+  }
+  if (maxT <= 0) return 0;
+  if (body === "Saturn" && !G.colonies.some((c) => !c.nomad && c.body === "Jupiter" && isFriendlyColony(G, c, patron, liegeId))) return 0;
+  const depotBonus = spec.depotBody && G.colonies.some((c) => !c.nomad && c.body === spec.depotBody && thrustOf(c) >= 1 && isFriendlyColony(G, c, patron, liegeId)) ? 1 : 0;
+  const networkBonus = Math.min(3, Math.max(0, thrustCols - 1));
+  return maxT + depotBonus + networkBonus;
 }
 
 export function canFoundOnBody(
@@ -423,7 +493,10 @@ export function canFoundOnBody(
   if (body === "Moon") return true;
   if (body === "Mars") return canFoundMars(G, patron, socialAffinity, liegeId);
   if (body === "Belt") return canFoundBelt(G, patron, liegeId);
-  return false;
+  const spec = bodySpecOf(body);
+  if (!spec || !spec.extended) return false;
+  if (!G.rules || !ruleOn(G, "moreBodies")) return false;
+  return nationThrustReachFor(G, patron, body, liegeId) >= spec.thrustTier;
 }
 
 /**
@@ -442,15 +515,42 @@ export function resolveFoundingBody(
     return preferred;
   }
   if (!ruleOn(G, "bodyOverflowRedirect")) return null;
-  const idx = BODY_PROGRESSION.indexOf(preferred);
-  // Forward along progression first (Moon → Mars → Belt → future 0.27.0 bodies)
-  for (let i = idx + 1; i < BODY_PROGRESSION.length; i++) {
-    const b = BODY_PROGRESSION[i]!;
-    if (bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId)) return b;
+  const more = ruleOn(G, "moreBodies");
+  if (!more) {
+    const idx = CORE_BODIES.indexOf(preferred);
+    for (let i = idx + 1; i < CORE_BODIES.length; i++) {
+      const b = CORE_BODIES[i]!;
+      if (bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId)) return b;
+    }
+    for (let i = 0; i < idx; i++) {
+      const b = CORE_BODIES[i]!;
+      if (bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId)) return b;
+    }
+    return null;
   }
-  // Fallback to any earlier unlocked body with room (e.g. Mars full before Belt reach)
-  for (let i = 0; i < idx; i++) {
-    const b = BODY_PROGRESSION[i]!;
+  const visited = new Set<Body>([preferred]);
+  let frontier: Body[] = [preferred];
+  while (frontier.length) {
+    const nextLevel: Body[] = [];
+    for (const cur of frontier) {
+      const spec = bodySpecOf(cur);
+      if (!spec) continue;
+      for (const nb of spec.nextBodies) {
+        if (!visited.has(nb)) {
+          visited.add(nb);
+          nextLevel.push(nb);
+        }
+      }
+    }
+    const eligible = nextLevel.filter((b) => bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId));
+    if (eligible.length === 1) return eligible[0]!;
+    if (eligible.length > 1) {
+      eligible.sort((a, b) => hash32(G.seed, G.turn, patron, "ovf:" + a) - hash32(G.seed, G.turn, patron, "ovf:" + b));
+      return eligible[0]!;
+    }
+    frontier = nextLevel;
+  }
+  for (const b of BODY_PROGRESSION) {
     if (bodyHasRoom(G, b) && canFoundOnBody(G, patron, b, socialAffinity, liegeId)) return b;
   }
   return null;

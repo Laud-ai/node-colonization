@@ -137,7 +137,7 @@ export function buildLineage(src: LineageSource, kind: LineageKind, colonyId: st
   for (const n of nodes.values()) n.sites.sort((a, b) => a.turn - b.turn || a.name.localeCompare(b.name));
   for (const e of edges.values()) e.sites.sort((a, b) => a.turn - b.turn || a.name.localeCompare(b.name));
   const list = [...nodes.values()].sort((a, b) => a.first - b.first || a.tag.localeCompare(b.tag));
-  const el = [...edges.values()].sort((a, b) => a.first - b.first || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+  const el = [...edges.values()].filter((e) => nodes.has(e.from) && nodes.has(e.to)).sort((a, b) => a.first - b.first || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
   const { turns, gaps } = layout(list, el);
   const out: Lineage = { kind, colonyId, nodes: list, edges: el, turns, gaps };
   if (colonyId) out.timeline = colonyTimeline(src, colonyId);
