@@ -159,6 +159,38 @@ function coinedName(_v: number[], body?: string, heritage?: Record<string, numbe
   return ethno;
 }
 
+/** 0.24.2 (ethnoDistinctNames): heritage-qualified ethnonym with per-body collision disambiguation. */
+function coinedNameDistinct(G: GameState, c: Colony, heritage?: Record<string, number>): string {
+  if (c.ethnoName) return c.ethnoName;
+  const ethno = (c.body && BODY_ETHNONYM[c.body]) || "Solarians";
+  const roots = Object.entries(heritage ?? {}).filter(([, w]) => w >= 0.2)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k]) => FAMILY_ROOT[k] ?? k);
+  const uniq = [...new Set(roots)].slice(0, 2);
+  let cand = ethno;
+  if (uniq.length >= 2) {
+    cand = `${uniq[0]}-${uniq[1]} ${ethno}`;
+  } else if (uniq.length === 1) {
+    const r = uniq[0]!;
+    cand = r.includes(" ") ? `${r} ${ethno}` : `${r}-${ethno}`;
+  }
+  const taken = (name: string) => G.colonies.some((o) => o.id !== c.id && (o.ethnoName === name || (o.cultureCoined && o.cultureName === name)));
+  if (taken(cand)) {
+    const first = c.name.split(/\s+/)[0] || c.id;
+    const alt = `${first} ${cand}`;
+    cand = taken(alt) ? `${c.name.split(/\s+/).slice(0, 2).join(" ")} ${ethno}` : alt;
+  }
+  return cand;
+}
+
+function realCultureDist(v: number[], countryName: string): number {
+  const iw = toRealIW(v);
+  const rc = REAL_CULTURES.find((x) => x.name === countryName);
+  if (!rc) return Infinity;
+  const ds = rc.survival - iw.survival, dt = rc.traditional - iw.traditional;
+  return Math.sqrt(ds * ds + dt * dt);
+}
+
 function minorityLabels(h: Record<string, number>, lead: string): string[] {
   return Object.entries(h)
     .filter(([k, w]) => k !== lead && w >= 0.15)
@@ -174,7 +206,66 @@ export function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "b
   if (!raw.coined && c.cultureCoined && G.rules && ruleOn(G, "ethnoStable") && raw.dist !== undefined && raw.dist > dist * 0.8) {
     raw = nameCultureParts(c.cultureVec, 0, c.body, c.heritage);
   }
+  // 0.24.2 (ethnoDistinctNames): heritage-qualified & collision-free coined ethnonym
+  if (raw.coined && G.rules && ruleOn(G, "ethnoDistinctNames")) {
+    const distinct = coinedNameDistinct(G, c, c.heritage);
+    raw = { ...raw, name: distinct };
+  }
+  // 0.24.2 (cultureNameHold): country-label margin (15%) + hold turns + modifier hold turns
+  if (!raw.coined && G.rules && ruleOn(G, "cultureNameHold") && !(c.creole && ruleOn(G, "cultureCreole") && (c.heritage?.[c.creole] ?? 0))) {
+    const holdNeed = Math.max(1, Math.round(ruleNum(G, "cultHoldTurns")));
+    let chosenNear = raw.nearest;
+    const prevNear = c.cultureNearest;
+    if (prevNear && chosenNear && chosenNear !== prevNear && renameTag !== "develop") {
+      const prevD = realCultureDist(c.cultureVec, prevNear);
+      const closer = (raw.dist ?? Infinity) <= prevD * 0.80;
+      if (closer) {
+        const held = c.cultHoldBase === chosenNear ? (c.cultHoldTurns ?? 0) + 1 : 1;
+        c.cultHoldBase = chosenNear;
+        c.cultHoldTurns = held;
+        if (held >= holdNeed) {
+          c.cultHoldBase = undefined;
+          c.cultHoldTurns = 0;
+        } else {
+          chosenNear = prevNear;
+        }
+      } else {
+        c.cultHoldBase = undefined;
+        c.cultHoldTurns = 0;
+        chosenNear = prevNear;
+      }
+    } else {
+      c.cultHoldBase = undefined;
+      c.cultHoldTurns = 0;
+    }
+    const candMods = cultureModifiers(c.cultureVec);
+    let shownMods = c.cultShownMods ?? candMods;
+    const candKey = candMods.join(",");
+    const curKey = shownMods.join(",");
+    if (renameTag === "develop" || candKey === curKey) {
+      shownMods = candMods;
+      c.cultHoldModsKey = undefined;
+      c.cultHoldModsTurns = 0;
+    } else {
+      const mh = c.cultHoldModsKey === candKey ? (c.cultHoldModsTurns ?? 0) + 1 : 1;
+      c.cultHoldModsKey = candKey;
+      c.cultHoldModsTurns = mh;
+      if (mh >= holdNeed) {
+        shownMods = candMods;
+        c.cultHoldModsKey = undefined;
+        c.cultHoldModsTurns = 0;
+      }
+    }
+    c.cultShownMods = shownMods.slice();
+    if (chosenNear) {
+      const heldName = shownMods.length ? `${chosenNear}-like ${shownMods.join(" ")}` : `${chosenNear}-like`;
+      raw = { ...raw, name: heldName, nearest: chosenNear };
+    }
+  }
   const parts = creoleName(G, c, raw);
+  if (parts.coined && G.rules && ruleOn(G, "ethnoDistinctNames") && !c.ethnoName) {
+    c.ethnoName = parts.name;
+  }
   const lead = dominantHeritage(c.cultureVec ? c.heritage : undefined) ?? parts.name;
   const tags = [parts.name, ...minorityLabels(c.heritage ?? {}, lead)];
   const before = c.culture.slice();
@@ -186,7 +277,8 @@ export function syncCultureTags(G: GameState, c: Colony, renameTag: "shift" | "b
   const langSrc = dominantHeritage(c.heritage);
   if (langSrc) c.language = c.language ?? ORIGIN_META[langSrc]?.language ?? langSrc;
   if (before.join("|") !== tags.join("|")) {
-    recordIdentity(G, c, "culture", before, [renameTag, ...(parts.coined && !wasCoined ? ["ethnogenesis"] : [])], extraParents.length ? extraParents : (before[0] ? [before[0]] : []), source);
+    const evTag = (renameTag === "shift" && before[0] === tags[0] && G.rules && ruleOn(G, "lineageTuned")) ? "heritage" : renameTag;
+    recordIdentity(G, c, "culture", before, [evTag, ...(parts.coined && !wasCoined ? ["ethnogenesis"] : [])], extraParents.length ? extraParents : (before[0] ? [before[0]] : []), source);
     const repeat = c.ethnoTurn !== undefined && !!G.rules && ruleOn(G, "ethnoStable");
     if (parts.coined && !wasCoined && ruleOn(G, "cultureEthnogenesis") && !repeat) {
       c.ethnoTurn = G.turn;
@@ -241,7 +333,7 @@ function correlatedMeyer(rng: Rng, sigma: number, corr: boolean): number[] {
 
 export function seedColonyCulture(G: GameState, c: Colony, parent?: Colony): void {
   if (!cultureOn(G)) return;
-  const off = BLOC_CULTURE[c.patron];
+  const off = BLOC_CULTURE[c.patron] ?? (G.rules && ruleOn(G, "ideoNoBlankDefault") ? BLOC_CULTURE[c.originPatron ?? ""] : undefined);
   const srcVec = parent?.cultureVec ?? off?.vec;
   const srcHer = parent?.heritage ?? (off ? officialHeritage(off.origin) : { International: 1 });
   const srcLang = parent?.language ?? off?.language;
@@ -267,9 +359,20 @@ export function seedColonyCulture(G: GameState, c: Colony, parent?: Colony): voi
   c.cultProsperStreak = 0;
   c.heritageOrigin = dominantHeritage(c.heritage);
   if (parent?.creole) c.creole = parent.creole;
+  if (parent?.ethnoName && G.rules && ruleOn(G, "ethnoDistinctNames")) c.ethnoName = parent.ethnoName;
+  c.cultShownMods = cultureModifiers(c.cultureVec!);
+  c.cultHoldBase = undefined;
+  c.cultHoldTurns = 0;
+  c.cultHoldModsKey = undefined;
+  c.cultHoldModsTurns = 0;
   // first seed: write tags without a lineage event (founding is the root)
   const dist = ethnoDistOf(G);
-  const parts = creoleName(G, c, nameCultureParts(c.cultureVec!, dist, c.body, c.heritage));
+  let seedRaw = nameCultureParts(c.cultureVec!, dist, c.body, c.heritage);
+  if (seedRaw.coined && G.rules && ruleOn(G, "ethnoDistinctNames")) {
+    seedRaw = { ...seedRaw, name: coinedNameDistinct(G, c, c.heritage) };
+    c.ethnoName = seedRaw.name;
+  }
+  const parts = creoleName(G, c, seedRaw);
   const lead = dominantHeritage(c.heritage) ?? parts.name;
   c.cultureName = parts.name;
   c.cultureNearest = parts.nearest;

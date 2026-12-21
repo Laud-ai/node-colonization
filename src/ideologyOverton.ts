@@ -82,7 +82,18 @@ function windowSamples(G: GameState): number[][] {
   return out;
 }
 
-function crisisNow(G: GameState): boolean {
+function crisisNow(G: GameState, meanS: number): boolean {
+  if (G.rules && ruleOn(G, "ideoOvertonTuned")) {
+    const n = G.colonies.length;
+    if (n === 0) return false;
+    const clockCols = G.colonies.filter((c) => (c.foodClock || 0) >= 2 || (c.waterClock || 0) >= 2 || (c.oxygenClock || 0) >= 1).length;
+    if (clockCols / n >= 0.15) return true;
+    const logEvents = G.log.filter((e) => e.turn === G.turn && /REVOLUTION:|invades |OXYGEN crisis|OVERTURN:/.test(e.msg)).length;
+    const warEvents = Math.max(logEvents, G.__warThisTurn?.size ?? 0);
+    if (warEvents >= Math.max(2, Math.ceil(n * 0.08))) return true;
+    if (meanS < 0.35) return true;
+    return false;
+  }
   if (G.colonies.some((c) => (c.foodClock || 0) > 0 || (c.waterClock || 0) > 0 || (c.oxygenClock || 0) > 0)) return true;
   if (G.log.some((e) => e.turn === G.turn && /REVOLUTION:|invades |OXYGEN crisis|OVERTURN:/.test(e.msg))) return true;
   if (G.__warThisTurn && G.__warThisTurn.size > 0) return true;
@@ -91,18 +102,19 @@ function crisisNow(G: GameState): boolean {
 
 export function updateOverton(G: GameState, meanS: number): void {
   if (!G.rules || !ruleOn(G, "ideoOverton")) return;
+  const tuned = ruleOn(G, "ideoOvertonTuned");
   const restLo = ruleNum(G, "overtonPLow");
   const restHi = ruleNum(G, "overtonPHigh");
   const peaceLo = ruleNum(G, "overtonPeaceLow");
   const peaceHi = ruleNum(G, "overtonPeaceHigh");
   const crisisLo = ruleNum(G, "overtonCrisisLow");
   const crisisHi = ruleNum(G, "overtonCrisisHigh");
-  const shrink = ruleNum(G, "overtonShrink");
+  const shrink = tuned ? Math.max(ruleNum(G, "overtonShrink"), 1.5) : ruleNum(G, "overtonShrink");
   const grow = ruleNum(G, "overtonGrow");
-  const crisis = crisisNow(G);
+  const crisis = crisisNow(G, meanS);
   let tLo = restLo, tHi = restHi;
   if (crisis) { tLo = crisisLo; tHi = crisisHi; }
-  else if (meanS > 0.6) { tLo = peaceLo; tHi = peaceHi; }
+  else if (meanS >= (tuned ? 0.50 : 0.6)) { tLo = peaceLo; tHi = peaceHi; }
   const curLo = G.overtonPLow ?? restLo;
   const curHi = G.overtonPHigh ?? restHi;
   const stepLo = (tLo < curLo || tHi > curHi) ? grow : shrink;
@@ -145,9 +157,20 @@ export function applyOvertonForces(G: GameState, c: Colony, S: number): { driftM
   const stableAt = ruleNum(G, "stableAt");
   const radicalAt = ruleNum(G, "radicalAt");
   let outside = false;
-  for (let i = 0; i < AXIS_COUNT; i++) {
-    const x = c.ideo[i] ?? 0;
-    if (x < lo[i]! || x > hi[i]!) outside = true;
+  if (G.rules && ruleOn(G, "ideoOvertonTuned")) {
+    let over5 = 0, over15 = 0;
+    for (let i = 0; i < AXIS_COUNT; i++) {
+      const x = c.ideo[i] ?? 0;
+      const d = x < lo[i]! ? lo[i]! - x : x > hi[i]! ? x - hi[i]! : 0;
+      if (d > 5) over5++;
+      if (d > 15) over15++;
+    }
+    outside = over5 >= 2 || over15 >= 1;
+  } else {
+    for (let i = 0; i < AXIS_COUNT; i++) {
+      const x = c.ideo[i] ?? 0;
+      if (x < lo[i]! || x > hi[i]!) outside = true;
+    }
   }
   c.ideoOutside = outside;
   if (S < radicalAt) {

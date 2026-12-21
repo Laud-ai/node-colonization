@@ -1,6 +1,13 @@
 {
-  "live": "0.24.1",
+  "live": "0.24.2",
   "versions": [
+    {
+      "version": "0.24.2",
+      "summary": "Ideology & culture tuning",
+      "available": true,
+      "date": "2026-12-21",
+      "path": "versions/0.24.2/index.html"
+    },
     {
       "version": "0.24.1",
       "summary": "Culture dynamics: assimilation, creoles, dialects, revival, culture↔ideology",

@@ -117,9 +117,18 @@ export function buildLineage(src: LineageSource, kind: LineageKind, colonyId: st
       continue;
     }
 
-    // Pair each dropped idea with its replacement (zip). No bipartite A→C/A→D/B→C/B→D.
-    const nPair = Math.min(removed.length, added.length);
-    for (let i = 0; i < nPair; i++) edge(removed[i]!, added[i]!, "shift", s(added[i]!));
+    // 0.24.2: for culture, only link lead→lead shifts (don't zip minority heritage tags into false shift edges).
+    let nPair = 0;
+    if (kind === "culture") {
+      if (before[0] && after[0] && before[0] !== after[0]) {
+        edge(before[0], after[0], "shift", s(after[0]));
+        nPair = 1;
+      }
+    } else {
+      // Pair each dropped idea with its replacement (zip). No bipartite A→C/A→D/B→C/B→D.
+      nPair = Math.min(removed.length, added.length);
+      for (let i = 0; i < nPair; i++) edge(removed[i]!, added[i]!, "shift", s(added[i]!));
+    }
     if (nPair === 0 && added.length && colonyId && before[0]) {
       for (const t of added) edge(before[0], t, "adopt", s(t));
     }
@@ -147,10 +156,10 @@ function timeMap(values: number[]): { yOf: (t: number) => number; turns: number[
       const prev = turns[i - 1]!;
       const jump = t - prev;
       if (jump > 1.5) {
-        y += 0.55;
-        gaps.push({ afterTurn: prev, untilTurn: t, y: y - 0.28 });
+        y += 1.3;
+        gaps.push({ afterTurn: prev, untilTurn: t, y: y - 0.65 });
       } else {
-        y += Math.max(0.5, jump);
+        y += Math.max(1.0, jump);
       }
     }
     yOfRaw.set(t, y);
@@ -203,15 +212,16 @@ function layout(nodes: LineageNode[], edges: LineageEdge[]): { turns: number[]; 
   const roots = nodes.filter((n) => !(parents.get(n.tag) ?? []).some((p) => byTag.has(p)));
   const blocOf = (n: LineageNode) => n.bloc ?? "—";
   roots.sort((a, b) => blocOf(a).localeCompare(blocOf(b)) || a.tag.localeCompare(b.tag) || a.first - b.first);
-  const laneTail: number[] = [];
+  const laneYs: number[][] = [];
   const used = new Set<string>();
+  const laneFree = (l: number, y: number) => !(laneYs[l] ?? []).some((ey) => Math.abs(ey - y) < 0.99);
   const assign = (n: LineageNode, lane: number) => {
     n.lane = lane; n.x = lane; used.add(n.tag);
-    laneTail[lane] = Math.max(laneTail[lane] ?? -Infinity, n.y);
+    (laneYs[lane] ??= []).push(n.y);
   };
   for (const n of roots) {
-    let lane = laneTail.findIndex((y) => y < n.y - 0.01);
-    if (lane < 0) lane = laneTail.length;
+    let lane = laneYs.findIndex((_, l) => laneFree(l, n.y));
+    if (lane < 0) lane = laneYs.length;
     assign(n, lane);
   }
   const rest = nodes.filter((n) => !used.has(n.tag)).sort((a, b) => a.first - b.first || a.tag.localeCompare(b.tag));
@@ -221,7 +231,7 @@ function layout(nodes: LineageNode[], edges: LineageEdge[]): { turns: number[]; 
     if (ps.length) {
       const avg = ps.reduce((s, p) => s + p.lane, 0) / ps.length;
       const preferred = Math.round(avg);
-      const free = (l: number) => (laneTail[l] ?? -Infinity) < n.y - 0.01;
+      const free = (l: number) => laneFree(l, n.y);
       if (free(preferred)) lane = preferred;
       else {
         for (let d = 1; d < 24; d++) {
@@ -230,7 +240,7 @@ function layout(nodes: LineageNode[], edges: LineageEdge[]): { turns: number[]; 
         }
       }
     }
-    if (lane < 0) { lane = laneTail.findIndex((y) => y < n.y - 0.01); if (lane < 0) lane = laneTail.length; }
+    if (lane < 0) { lane = laneYs.findIndex((_, l) => laneFree(l, n.y)); if (lane < 0) lane = laneYs.length; }
     assign(n, lane);
   }
 

@@ -89,8 +89,14 @@ function assimilate(G: GameState, c: Colony): void {
   if (!r) return; // keep the last ruler so a flicker does not re-announce
   const her = c.heritage!;
   if ((her[r.origin] ?? 0) >= 0.98) return;
-  let rate = ruleNum(G, "assimRate") * (1 + r.imm / 100);
+  const tuned = on(G, "cultureAssimTuned");
+  let rate = ruleNum(G, "assimRate") * (1 + r.imm / 100) * (tuned ? 1.8 : 1);
   if (r.imm < -40) rate *= 0.3;
+  if (tuned) {
+    if (rate < 0.005) return; // suppress negligible <0.5%/turn Multiculturalist noise
+    c.assimTurns = c.assimRuler === r.who ? (c.assimTurns ?? 0) + 1 : 1;
+    if (c.assimTurns >= 5) rate += 0.005;
+  }
   rate = Math.max(0, Math.min(0.2, rate));
   if (rate <= 0) return;
   const wasLead = dominantHeritage(her);

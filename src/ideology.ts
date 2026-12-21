@@ -4,7 +4,7 @@
  * Names are computed in the tool's raw INDEX convention (never flip before nameIdeology).
  */
 import type { Colony, EarthBloc, GameState } from "./types.js";
-import { recordIdentity } from "./events.js";
+import { recordEvent, recordIdentity } from "./events.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { mulberry32 } from "./rng.js";
 import {
@@ -184,6 +184,17 @@ function syncDisplay(G: GameState, c: Colony): void {
   if (!c.ideo) return;
   const aliasOn = ruleOn(G, "ideoReligionAlias");
   const era = G.ideoEra ?? 0;
+  const modHold = !!G.rules && ruleOn(G, "ideoModHold");
+  if (modHold && c.ideoBase && c.ideoShownMods !== undefined && c.ideoShownPrefix !== undefined) {
+    const base = c.ideoBase;
+    const suffix = c.ideoShownMods.length ? " " + c.ideoShownMods.join(" ") : "";
+    c.ideoName = c.ideoShownPrefix + base + suffix;
+    const shownBase = aliasOn ? aliasBaseName(base, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined) : base;
+    const shown = c.ideoShownPrefix + shownBase + suffix;
+    if (c.ideology.length === 0) c.ideology = [shown];
+    else c.ideology[0] = shown;
+    return;
+  }
   const shown = displayIdeologyName(c.ideo, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined, aliasOn, era, voidMinOf(G));
   c.ideoName = nameIdeology(c.ideo, era, voidMinOf(G));
   c.ideoBase = nearestBase(c.ideo).base;
@@ -210,7 +221,20 @@ export function seedColonyIdeology(G: GameState, c: Colony, parent?: Colony): vo
     c.religionRite = parent.religionRite;
   } else {
     const def: BlocIdeoDef | undefined = BLOC_IDEOLOGY[c.patron];
-    const src = def?.ideo ?? officialPatronVector(c.originPatron ?? "") ?? new Array(AXIS_COUNT).fill(0);
+    let src = def?.ideo ?? officialPatronVector(c.originPatron ?? "");
+    if (!src && G.rules && ruleOn(G, "ideoNoBlankDefault")) {
+      const liege = c.liegeId ? G.colonies.find((x) => x.id === c.liegeId && x.id !== c.id) : undefined;
+      if (liege?.ideo) {
+        src = liege.ideo;
+      } else {
+        const rng = mulberry32(hash32(G.seed, c.id, "ideo-indep"));
+        src = Array.from({ length: AXIS_COUNT }, () => Math.round(gauss(rng) * 32));
+        // ensure non-origin vector so it doesn't land on Radical Centrism [0..0]
+        const norm = Math.sqrt(src.reduce((s, x) => s + x * x, 0));
+        if (norm < 40) src[0] = (src[0] ?? 0) >= 0 ? 45 : -45;
+      }
+    }
+    if (!src) src = new Array(AXIS_COUNT).fill(0);
     c.ideo = copyVec(src);
     c.ideoOrigin = copyVec(src);
     if (c.patron === "Independent" && parent) {
@@ -223,7 +247,12 @@ export function seedColonyIdeology(G: GameState, c: Colony, parent?: Colony): vo
     }
   }
   const named = nearestBase(c.ideo);
+  const initParts = nameIdeologyParts(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
   c.ideoBase = named.base;
+  c.ideoShownPrefix = initParts.prefix;
+  c.ideoShownMods = initParts.mods.slice();
+  c.ideoHoldModsKey = undefined;
+  c.ideoHoldModsTurns = 0;
   c.ideoName = nameIdeology(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
   c.ideoHoldBase = undefined;
   c.ideoHoldTurns = 0;
@@ -240,6 +269,29 @@ export function inheritIdeology(G: GameState, child: Colony, parent: Colony): vo
   if (!ideologyVectorsOn(G)) return;
   delete child.ideo;
   seedColonyIdeology(G, child, parent);
+}
+
+/** 0.24.2: inherit ideology from an origin colony with a deterministic hardship perturbation (for nomad camps / refugee foundings). */
+export function inheritIdeologyPerturbed(G: GameState, child: Colony, parent: Colony, sigma = 10): void {
+  if (!ideologyVectorsOn(G)) return;
+  delete child.ideo;
+  seedColonyIdeology(G, child, parent);
+  const vec = child.ideo as number[] | undefined;
+  if (!vec) return;
+  const rng = mulberry32(hash32(G.seed, G.turn, child.id, "ideo-refugee"));
+  for (let i = 0; i < AXIS_COUNT; i++) {
+    vec[i] = clamp100(Math.round((vec[i] ?? 0) + gauss(rng) * sigma));
+  }
+  const named = nearestBase(vec);
+  const parts = nameIdeologyParts(vec, G.ideoEra ?? 0, voidMinOf(G));
+  child.ideoBase = named.base;
+  child.ideoShownPrefix = parts.prefix;
+  child.ideoShownMods = parts.mods.slice();
+  child.ideoHoldBase = undefined;
+  child.ideoHoldTurns = 0;
+  child.ideoHoldModsKey = undefined;
+  child.ideoHoldModsTurns = 0;
+  syncDisplay(G, child);
 }
 
 export function startIdeologyEpisode(G: GameState, c: Colony): void {
@@ -336,12 +388,27 @@ export function applyAnnexIdeology(G: GameState, victor: Colony, defender: Colon
     defender.ideo = copyVec(victor.ideo);
   }
   if (victor.religion) {
+    const prevRel = defender.religion;
     defender.religion = victor.religion;
     defender.religionRite = victor.religionRite;
+    if (prevRel !== victor.religion) {
+      defender.religionName = undefined;
+      if (G.rules && ruleOn(G, "cultureAssimTuned")) {
+        recordEvent(G, {
+          type: "culture",
+          colonies: [defender.id, victor.id],
+          blocs: defender.patron !== "Independent" ? [defender.patron] : [],
+          tags: ["religion", "annex"],
+          text: `${defender.name}'s main religion becomes ${victor.religion}${prevRel ? ` (was ${prevRel})` : ""} — annexation by ${victor.name}.`,
+        });
+      }
+    }
   }
   defender.ideoOrigin = copyVec(victor.ideoOrigin ?? victor.ideo ?? defender.ideoOrigin ?? defender.ideo!);
   defender.ideoHoldBase = undefined;
   defender.ideoHoldTurns = 0;
+  defender.ideoHoldModsKey = undefined;
+  defender.ideoHoldModsTurns = 0;
   commitIdeology(G, defender, before, oldName, ["overwrite"], [victor.ideoName ?? victor.ideology[0] ?? ""]);
 }
 
@@ -357,7 +424,12 @@ function commitIdeology(G: GameState, c: Colony, before: string[], oldToolName: 
   if (!c.ideo) return;
   const prevBase = c.ideoBase;
   const named = nearestBase(c.ideo);
+  const parts = nameIdeologyParts(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
   c.ideoBase = named.base;
+  c.ideoShownPrefix = parts.prefix;
+  c.ideoShownMods = parts.mods.slice();
+  c.ideoHoldModsKey = undefined;
+  c.ideoHoldModsTurns = 0;
   c.ideoName = nameIdeology(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
   syncDisplay(G, c);
   recordIdentity(G, c, "ideology", before, tags, parents);
@@ -375,13 +447,64 @@ function resolveName(G: GameState, c: Colony, renameTag: "shift" | "blend" = "sh
   const oldTool = c.ideoName ?? before[0] ?? "";
   const oldBase = c.ideoBase ?? nearestBase(c.ideo).base;
   const named = nearestBase(c.ideo);
-  const newTool = nameIdeology(c.ideo, 0, voidMinOf(G));
+  const era = G.ideoEra ?? 0;
+  const modHoldOn = !!G.rules && ruleOn(G, "ideoModHold");
+  const newTool = nameIdeology(c.ideo, modHoldOn ? era : 0, voidMinOf(G));
   const margin = ruleNum(G, "renameMargin") / 100;
   const holdNeed = Math.max(1, Math.round(ruleNum(G, "renameHold")));
+
+  let rawParts = nameIdeologyParts(c.ideo, era, voidMinOf(G));
+  let modReady = true;
+  if (modHoldOn) {
+    if (c.ideoShownPrefix === undefined || c.ideoShownMods === undefined) {
+      c.ideoShownPrefix = rawParts.prefix;
+      c.ideoShownMods = rawParts.mods.slice();
+    }
+    // 5-point deadband for already-active core modifiers (keeps modifier sign quirk intact)
+    const prevMods = c.ideoShownMods;
+    const o = vecObj(c.ideo);
+    const stickyMods = rawParts.mods.slice();
+    const keepIf = (pos: string, neg: string, val: number, dropAt: number) => {
+      if (prevMods.includes(pos) && !stickyMods.includes(pos) && !stickyMods.includes(neg) && val > dropAt) stickyMods.push(pos);
+      if (prevMods.includes(neg) && !stickyMods.includes(neg) && !stickyMods.includes(pos) && val < -dropAt) stickyMods.push(neg);
+    };
+    keepIf("Accelerationist", "Bioconservative", o.technology || 0, 50);
+    keepIf("Traditionalist", "Progressive", o.morality || 0, 50);
+    keepIf("Theocratic", "Secular", o.religion || 0, 55);
+    if (stickyMods.length !== rawParts.mods.length) {
+      rawParts = { ...rawParts, mods: [...new Set(stickyMods)].slice(0, 3) };
+    }
+    const candKey = `${rawParts.prefix}|${rawParts.mods.join(",")}`;
+    const curKey = `${c.ideoShownPrefix}|${c.ideoShownMods.join(",")}`;
+    if (candKey === curKey) {
+      c.ideoHoldModsKey = undefined;
+      c.ideoHoldModsTurns = 0;
+      modReady = false;
+    } else {
+      const mh = c.ideoHoldModsKey === candKey ? (c.ideoHoldModsTurns ?? 0) + 1 : 1;
+      c.ideoHoldModsKey = candKey;
+      c.ideoHoldModsTurns = mh;
+      const need = Math.max(1, Math.round(ruleNum(G, "modHoldTurns")));
+      modReady = mh >= need;
+    }
+  }
 
   if (named.base === oldBase) {
     c.ideoHoldBase = undefined;
     c.ideoHoldTurns = 0;
+    if (modHoldOn) {
+      if (modReady) {
+        c.ideoShownPrefix = rawParts.prefix;
+        c.ideoShownMods = rawParts.mods.slice();
+        c.ideoHoldModsKey = undefined;
+        c.ideoHoldModsTurns = 0;
+        syncDisplay(G, c);
+        if (c.ideoName !== oldTool) recordIdentity(G, c, "ideology", before, ["modifier"], [oldTool]);
+      } else {
+        syncDisplay(G, c);
+      }
+      return;
+    }
     if (newTool !== oldTool) {
       c.ideoName = newTool;
       syncDisplay(G, c);
@@ -403,9 +526,20 @@ function resolveName(G: GameState, c: Colony, renameTag: "shift" | "blend" = "sh
       c.ideoHoldBase = undefined;
       c.ideoHoldTurns = 0;
       c.ideoBase = named.base;
+      c.ideoShownPrefix = rawParts.prefix;
+      c.ideoShownMods = rawParts.mods.slice();
+      c.ideoHoldModsKey = undefined;
+      c.ideoHoldModsTurns = 0;
       c.ideoName = newTool;
       syncDisplay(G, c);
-      recordIdentity(G, c, "ideology", before, [renameTag], [oldTool, ...extraParents]);
+      let tag = renameTag;
+      const parents = [oldTool, ...extraParents];
+      if (G.rules && ruleOn(G, "lineageTuned") && tag === "shift" && c.ideoBlendParent && c.ideoBlendParent.until >= G.turn) {
+        tag = "blend";
+        if (!parents.includes(c.ideoBlendParent.name)) parents.push(c.ideoBlendParent.name);
+        c.ideoBlendParent = undefined;
+      }
+      recordIdentity(G, c, "ideology", before, [tag], parents);
       if (c.ideoEpisode) delete c.ideoEpisode;
       return;
     }
@@ -414,6 +548,25 @@ function resolveName(G: GameState, c: Colony, renameTag: "shift" | "blend" = "sh
     c.ideoHoldTurns = 0;
   }
   // modifiers may still change while the base is held
+  if (modHoldOn) {
+    if (modReady) {
+      c.ideoShownPrefix = rawParts.prefix;
+      c.ideoShownMods = rawParts.mods.slice();
+      c.ideoHoldModsKey = undefined;
+      c.ideoHoldModsTurns = 0;
+      const suffix = c.ideoShownMods.length ? " " + c.ideoShownMods.join(" ") : "";
+      c.ideoName = c.ideoShownPrefix + oldBase + suffix;
+      const aliasOn = ruleOn(G, "ideoReligionAlias");
+      const shownBase = aliasOn ? aliasBaseName(oldBase, c.religion as Religion | undefined, c.religionRite as ReligionRite | undefined) : oldBase;
+      const shown = c.ideoShownPrefix + shownBase + suffix;
+      if (c.ideology.length === 0) c.ideology = [shown];
+      else c.ideology[0] = shown;
+      if (shown !== before[0]) recordIdentity(G, c, "ideology", before, ["modifier"], [oldTool]);
+    } else {
+      syncDisplay(G, c);
+    }
+    return;
+  }
   if (newTool !== oldTool) {
     const heldBaseTool = nameIdeologyParts(c.ideo, G.ideoEra ?? 0, voidMinOf(G));
     // keep old base in the official tool name until commit; still allow modifier-only updates on the held base
@@ -497,7 +650,7 @@ export function tickIdeology(
 
     if (fusionOn && diffusion > 0) {
       const ideoOnly = ruleOn(G, "ideoDiffusionIdeologyOnly");
-      const partners: { key: string; vec: number[] }[] = [];
+      const partners: { key: string; vec: number[]; name?: string }[] = [];
       const seen = new Set<string>();
       for (const line of c.logisticsLines) {
         const r = line.route;
@@ -516,10 +669,17 @@ export function tickIdeology(
         }
         if (!srcVec || seen.has(key)) continue;
         seen.add(key);
-        partners.push({ key, vec: srcVec });
+        const pName = r.sourceKind === "earth"
+          ? G.blocs.find((x) => x.name === r.sourceId || x.name === r.sourceName)?.ideoName
+          : G.colonies.find((x) => x.id === r.sourceId)?.ideology[0];
+        partners.push({ key, vec: srcVec, name: pName });
       }
       const w = ideoOnly && partners.length ? diffusion / partners.length : diffusion;
       for (const p of partners) addToward(c.ideo, p.vec, w);
+      if (G.rules && ruleOn(G, "lineageTuned") && partners.length && (!c.ideoBlendParent || c.ideoBlendParent.until < G.turn)) {
+        const diffP = partners.find((p) => p.name && p.name !== (c.ideology[0] ?? c.ideoName));
+        if (diffP?.name) c.ideoBlendParent = { name: diffP.name, until: G.turn + 2 };
+      }
     }
 
     if (dissentOn) {

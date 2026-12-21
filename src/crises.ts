@@ -6,6 +6,8 @@
 import type { Colony, GameState, LogisticsLine, NodeType, ImportRoute } from "./types.js";
 import type { Rng } from "./rng.js";
 import { ruleNum, ruleOn } from "./rules.js";
+import { ideologyVectorsOn, inheritIdeologyPerturbed } from "./ideology.js";
+import { inheritCulture } from "./culture.js";
 import { extras, rp, freeLines, colonyLevel } from "./nodes.js";
 import { lineCanServeTrade, reachSupports, reachForBody, isVitalNeed, pickExportLine } from "./trade.js";
 import { isIndependent, INDEPENDENT_PATRON, canSendTrojan, trojanSendFreeLines, executeTrojanSend } from "./l3.js";
@@ -342,6 +344,11 @@ export function nomadRefugees(G: GameState, origin: Colony, reason: SurvivalCloc
     culture: origin.culture.slice(0, 2), ideology: ["Nomad"], name: campName(G, origin), rng,
   });
   camp.liegeId = camp.id;
+  if (on(G, "ideoNoBlankDefault")) {
+    camp.originPatron = origin.originPatron ?? origin.patron;
+    inheritIdeologyPerturbed(G, camp, origin, 10);
+    inheritCulture(G, camp, origin);
+  }
   camp.nomad = { since: G.turn, originId: origin.id, originName: origin.name, rejectedBy: nearRejecters, resource: res, repels: 0 };
   G.colonies.push(camp);
   pushLog(G, `⛺ NOMAD CAMP: refugees from ${origin.name} settle ${camp.name} on ${origin.body} (raids ${nearRejecters.length} colon${nearRejecters.length === 1 ? "y" : "ies"} that refused them).`, true);
@@ -363,7 +370,7 @@ export function campAct(G: GameState, camp: Colony, rng: Rng): void {
   const age = G.turn - n.since;
   if (age >= ruleNum(G, "nomadCampTurns")) {
     camp.nomad = null;
-    camp.ideology = ["Localism"];
+    if (!(ideologyVectorsOn(G) && on(G, "ideoNoBlankDefault"))) camp.ideology = ["Localism"];
     pushLog(G, `⛺→⚑ ${camp.name} survived ${age} turns and becomes an Independent founder.`, true);
     afterColonyAction(G, camp, rng);
     return;

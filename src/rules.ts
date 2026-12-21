@@ -108,6 +108,8 @@ export const RULE_DEFS: RuleDef[] = [
   { id: "foundPerBlocPerTurn", label: "Brake: max foundings per bloc per turn", group: "Colonization", kind: "number", def: 1, legacy: 1, min: 1, max: 5, step: 1, help: "Waves also end when the founder can't supply its new colonies (no sibling with basal/Money surplus once it has 2+)." },
   { id: "eventLog", label: "Event log + History tab (0.21.0)", group: "History", kind: "bool", def: true, legacy: false,
     help: "Deterministic record of foundings (wave / daughter tags), wars, seizures, oxygen wars, bloc shifts, revolutions / independence, ideology and culture changes (with blend parents), nomad camps, plus a per-turn relation snapshot. Feeds the colony History tab (and 0.21.1 Lineage / cluster replay). No effect on the simulation." },
+  { id: "lineageTuned", label: "Lineage ideology blends/imports & clean layout (0.24.2)", group: "History", kind: "bool", def: true, legacy: false,
+    help: "Records ideology trade imports and fusion blends in Lineage, stops zipping minority heritage tags into false culture shift edges, and enforces vertical clearance so same-turn boxes never overlap. Off = 0.24.1." },
   { id: "lineageView", label: "Lineage window: ideology / culture trees (0.21.1)", group: "History", kind: "bool", def: true, legacy: false,
     help: "Top-to-bottom family trees of ideologies and cultures from the event log: shifts and blends (both parents), which colonies and when; with a colony picked, only its own path. UI only; needs the event log." },
   { id: "clusterGraph", label: "Cluster graph window with turn replay (0.21.1)", group: "History", kind: "bool", def: true, legacy: false,
@@ -234,6 +236,15 @@ export const RULE_DEFS: RuleDef[] = [
     help: "Void needs voidMinExtreme core axes past ±75 instead of the tool's 6 (Off-Compass unchanged). Off = 0.24.0 (6)." },
   { id: "voidMinExtreme", label: "Void: extreme axes needed", group: "Ideology 2.0", kind: "number", def: 7, legacy: 7, min: 6, max: 12, step: 1,
     help: "Used when ideoVoidStrict is on." },
+  // 0.24.2 Ideology tuning (all off = 0.24.1 behaviour)
+  { id: "ideoOvertonTuned", label: "Tuned Overton crisis & outside check (0.24.2)", group: "Ideology 2.0", kind: "bool", def: true, legacy: false,
+    help: "Requires widespread turmoil (≥15% colonies on multi-turn clocks, multiple wars/revolutions, or mean stability <0.35) for Overton crisis so the band narrows in peace (mean S ≥0.50); flags a colony outside only if ≥2 axes exceed the band by >5 pts or 1 axis by >15 pts. Off = 0.24.1." },
+  { id: "ideoModHold", label: "Ideology modifier hold (0.24.2)", group: "Ideology 2.0", kind: "bool", def: true, legacy: false,
+    help: "Requires ideology modifiers and Off-Compass/Void prefixes to hold for modHoldTurns consecutive turns before renaming, stopping threshold flicker (keeps the modifier sign quirk). Off = 0.24.1." },
+  { id: "modHoldTurns", label: "Modifier hold (turns)", group: "Ideology 2.0", kind: "number", def: 4, legacy: 1, min: 1, max: 10, step: 1,
+    help: "Consecutive turns a new ideology modifier/prefix set must hold before committing a modifier-only rename." },
+  { id: "ideoNoBlankDefault", label: "Nomad & refugee identity inheritance (0.24.2)", group: "Ideology 2.0", kind: "bool", def: true, legacy: false,
+    help: "Nomad camps and refugee Independent colonies inherit their origin colony's ideology (perturbed by hardship) and culture/language instead of defaulting to an all-zero Radical Centrism vector and blank culture. Off = 0.24.1." },
 
 
   // —— 0.24.0 Culture 2.0 (master off = exact 0.23.2 string tags) ——
@@ -306,6 +317,15 @@ export const RULE_DEFS: RuleDef[] = [
   { id: "cultureToIdeo", label: "Culture → ideology weight", group: "Culture 2.0", kind: "number", def: 0.03, legacy: 0.03, min: 0, max: 0.5, step: 0.01,
     help: "Per turn: weight × culture value / 10 ideology points (max 0.3/turn at default)." },
   { id: "ideoToCulture", label: "Ideology → culture weight", group: "Culture 2.0", kind: "number", def: 0.01, legacy: 0.01, min: 0, max: 0.5, step: 0.01, help: "Per turn: weight × ideology value / 10 culture points." },
+  // 0.24.2 Culture tuning (all off = 0.24.1 behaviour)
+  { id: "cultureNameHold", label: "Culture label hysteresis (0.24.2)", group: "Culture 2.0", kind: "bool", def: true, legacy: false,
+    help: "Requires a new nearest Earth country to be 20% closer and hold for cultHoldTurns consecutive turns (and holds culture modifiers for cultHoldTurns) to stop country-label churn. Off = 0.24.1." },
+  { id: "cultHoldTurns", label: "Culture label hold (turns)", group: "Culture 2.0", kind: "number", def: 4, legacy: 1, min: 1, max: 10, step: 1,
+    help: "Consecutive turns a new nearest country or modifier set must hold before renaming a colony's culture." },
+  { id: "ethnoDistinctNames", label: "Distinct ethnogenesis names (0.24.2)", group: "Culture 2.0", kind: "bool", def: true, legacy: false,
+    help: "Qualifies coined new-people names with heritage roots (e.g. Sino-Selenites) and disambiguates collisions on the same body; daughters inherit the coined name. Off = 0.24.1." },
+  { id: "cultureAssimTuned", label: "Tuned assimilation & religion logging (0.24.2)", group: "Culture 2.0", kind: "bool", def: true, legacy: false,
+    help: "Suppresses <0.5%/turn Multiculturalist assimilation noise, speeds real occupation assimilation so majorities can complete, and logs a religion event whenever annexation overwrites a colony's religion. Off = 0.24.1." },
 ];
 
 export type Rules = Record<string, number | boolean>;

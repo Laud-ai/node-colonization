@@ -173,6 +173,12 @@ export interface Colony {
   ideoName?: string;
   ideoHoldBase?: string;
   ideoHoldTurns?: number;
+  /** 0.24.2 modifier hysteresis + pending blend parent. */
+  ideoShownMods?: string[];
+  ideoShownPrefix?: string;
+  ideoHoldModsKey?: string;
+  ideoHoldModsTurns?: number;
+  ideoBlendParent?: { name: string; until: number };
   ideoEpisode?: { d: number[]; remaining: number };
   /** Minimal religion tag for display aliasing (full culture religion is 0.24.0). */
   religion?: string;
@@ -198,6 +204,14 @@ export interface Colony {
   lastRevivalTurn?: number;
   religionName?: string;
   assimRuler?: string;
+  assimTurns?: number;
+  /** 0.24.2 culture name hysteresis + coined ethnonym lock. */
+  cultHoldBase?: string;
+  cultHoldTurns?: number;
+  cultShownMods?: string[];
+  cultHoldModsKey?: string;
+  cultHoldModsTurns?: number;
+  ethnoName?: string;
   cultIdeoCarry?: number[];
   ideoCultCarry?: number[];
   /** Origin / last-patron vector for dissent memory after independence. */

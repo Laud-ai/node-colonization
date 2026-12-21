@@ -1,4 +1,5 @@
-import { applyAnnexIdeology, ideologyVectorsOn } from "./ideology.js";
+import { applyAnnexIdeology, ideologyVectorsOn, inheritIdeologyPerturbed } from "./ideology.js";
+import { inheritCulture } from "./culture.js";
 import { ruleNum, ruleOn } from "./rules.js";
 /**
  * L4 / 0.9.0 — Survival clocks, refugees, Military invade, threat track, TF livable,
@@ -628,6 +629,11 @@ export function tryRefugeeIndependentFound(
     rng,
   });
   col.liegeId = col.id;
+  if (G.rules && ruleOn(G, "ideoNoBlankDefault")) {
+    col.originPatron = origin.originPatron ?? origin.patron;
+    inheritIdeologyPerturbed(G, col, origin, 10);
+    inheritCulture(G, col, origin);
+  }
   G.colonies.push(col);
   G.lastFoundTurn = G.turn;
   G.lastRefugeeFoundTurn = G.turn;

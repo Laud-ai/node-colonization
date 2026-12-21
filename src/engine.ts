@@ -884,8 +884,17 @@ function applyIdeologyImport(G: GameState, actor: Colony, source: TradeSource): 
         srcName = source.colony.ideoName ?? source.colony.ideology[0] ?? source.colony.name;
       }
       if (srcVec) {
+        const beforeIdeo = actor.ideology.slice();
+        const beforeName = beforeIdeo[0] ?? actor.ideoName ?? "";
+        const tunedLin = !!G.rules && ruleOn(G, "lineageTuned");
+        if (tunedLin && srcName && srcName !== beforeName) {
+          actor.ideoBlendParent = { name: srcName, until: G.turn + 5 };
+        }
         applyIdeologyFusion(G, actor, srcVec, srcLevel, colonyLevel(actor));
         afterIdeologyChange(G, actor, "blend", [srcName]);
+        if (tunedLin && srcName && srcName !== beforeName && (actor.ideology[0] ?? actor.ideoName ?? "") === beforeName) {
+          recordIdentity(G, actor, "ideology", beforeIdeo, ["import"], [srcName], source.kind === "colony" ? { colony: source.colony } : { bloc: source.bloc.name });
+        }
         pushLog(G, `${actor.name} fuses ideology with ${srcName} → ${actor.ideology[0] ?? actor.ideoName}.`, true);
       }
     }
