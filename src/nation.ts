@@ -390,6 +390,11 @@ export function foundingBody(G: GameState): "Moon" | "Mars" {
 export function foundingCooldownReady(G: GameState): boolean {
   const last = G.lastFoundTurn ?? -999;
   if (G.rules) {
+    // 0.25.0 (oneColonyPerTurn): growth cooldown & extra-colony cooldown = 0 when colonization waves are active
+    // (or whenever oneColonyPerTurn is on); still at most 1 regular founding per turn (nomad camps bypass this).
+    if (ruleOn(G, "oneColonyPerTurn") && (ruleOn(G, "colonizationWaves") || ruleOn(G, "firstFoundingWave") || ruleOn(G, "daughterColonies"))) {
+      return last !== G.turn;
+    }
     const cd = ruleNum(G, "foundCooldownBase") + Math.floor(G.colonies.length * ruleNum(G, "foundCooldownPerColony"));
     if (cd > 0) return G.turn - last >= cd;
   }

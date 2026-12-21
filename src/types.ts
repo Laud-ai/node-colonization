@@ -339,6 +339,16 @@ export interface GameState {
   waves?: Record<string, ColonizationWave>;
   /** 0.21.0 colonies ever founded per Earth bloc (pressure threshold growth; revolutions don't reset it). */
   blocFounded?: Record<string, number>;
+  /** 0.25.0 decaying colonization exhaustion per bloc (e^(-age/40)). */
+  blocExhaustion?: Record<string, number>;
+  /** 0.25.0 colonies lost to revolution per Earth bloc (gates rare colonial revival). */
+  blocRevLostCount?: Record<string, number>;
+  /** 0.25.0 turn of last colonial revival per Earth bloc. */
+  blocLastRevival?: Record<string, number>;
+  /** 0.25.0 twin opening Wave 1 & Wave 2 tracking. */
+  openingWave1Done?: boolean;
+  openingWave2Done?: boolean;
+  wave2Partner?: string;
   /** 0.21.0 internal: colony ids already counted in blocFounded. */
   __seenColonies?: Set<string>;
   /** 0.21.0 turn of the last daughter colony (one per turn system-wide). */

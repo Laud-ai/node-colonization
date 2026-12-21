@@ -628,6 +628,10 @@ export function executeRevolution(G: GameState, c: Colony, rng: Rng): void {
 
   severPatronLinks(G, c, formerPatron, rng);
 
+  if (formerPatron && formerPatron !== INDEPENDENT_PATRON) {
+    const m = (G.blocRevLostCount ??= {});
+    m[formerPatron] = (m[formerPatron] ?? 0) + 1;
+  }
   c.patron = INDEPENDENT_PATRON;
   c.liegeId = c.id;
   onRevolutionIdeology(G, c, formerPatron);

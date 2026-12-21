@@ -3,7 +3,7 @@ import * as crises from "./crises.js";
 import { colonizationPhase, tryDaughterAction } from "./colonize.js";
 import { endTurnEvents, recordIdentity } from "./events.js";
 import {
-  afterIdeologyChange, applyIdeologyFusion, cosine, ensureIdeology, ideologyVectorsOn,
+  afterIdeologyChange, applyIdeologyFusion, cosine, ensureIdeology, hash32, ideologyVectorsOn,
   seedColonyIdeology, startIdeologyEpisode, tickIdeology,
 } from "./ideology.js";
 import {
@@ -1771,13 +1771,20 @@ export function tryFound(G: GameState, rng: Rng): boolean {
   const ready = G.blocs.filter((b) => {
     if (!canBlocFound(b)) return false;
     const tax = foundingTax(b);
-    const canPay = b.tech >= tax || isUncappedFounder(b.name);
-    if (!canPay && !isUncappedFounder(b.name)) return false;
+    const freeUncapped = isUncappedFounder(b.name) && !(G.rules && ruleOn(G, "uncappedGainTech"));
+    const canPay = b.tech >= tax || freeUncapped;
+    if (!canPay) return false;
     // 0.8.1: allow one underfed expansion (starter→2nd); 3rd+ needs sibling feed
     const existing = G.colonies.filter((c) => c.patron === b.name).length;
     if (existing >= 2 && !hasNationFeedSurplus(G, b.name)) return false;
     return true;
-  }).sort((a, b) => b.tech - a.tech || a.name.localeCompare(b.name));
+  }).sort((a, b) => {
+    if (b.tech !== a.tech) return b.tech - a.tech;
+    if (G.rules && ruleOn(G, "fairTieBreak")) {
+      return hash32(G.seed, G.turn, a.name, "found-tie") - hash32(G.seed, G.turn, b.name, "found-tie");
+    }
+    return a.name.localeCompare(b.name);
+  });
   if (!ready.length) return false;
   const winner = ready[0]!;
   const body = foundingBodyFor(G, winner.name, socialAffinity);
@@ -1801,7 +1808,17 @@ export function tryFound(G: GameState, rng: Rng): boolean {
 }
 
 export function earthSpontaneous(G: GameState, rng: Rng): void {
+  const uncappedTech = !!G.rules && ruleOn(G, "uncappedGainTech");
   for (const b of G.blocs) {
+    if (isUncappedFounder(b.name) && uncappedTech) {
+      const ceil = Math.max(b.cap, 12);
+      if (b.tech >= ceil) continue;
+      if (chance(rng, 0.5)) {
+        b.tech = Math.min(ceil, b.tech + 1);
+        pushLog(G, `${b.name} spontaneous tech → ${b.tech}/${ceil}.`);
+      }
+      continue;
+    }
     // Colonial players (at/past Earth develop cap, or uncapped founders) no longer
     // gain spontaneous tech or emit log spam.
     if (canBlocFound(b)) continue;

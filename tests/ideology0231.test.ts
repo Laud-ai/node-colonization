@@ -64,7 +64,7 @@ describe("0.23.1 centre-collapse hotfix (Fix F)", () => {
   });
 
   it("seed 1799045762 (no founding cooldown) keeps official-flavour diversity", () => {
-    const r = t100(1799045762, { foundCooldownBase: 0, foundCooldownPerColony: 0 });
+    const r = t100(1799045762, { foundCooldownBase: 0, foundCooldownPerColony: 0, fairTieBreak: false, twinOpening: false, exhaustionCurve: false, uncappedGainTech: false, colonialRevival: false, oneColonyPerTurn: false, indepSameCooldown: false });
     assert.ok(r.share <= 0.15, `centre share ${r.share} (${r.centre}/${r.n})`);
     assert.ok(r.unique >= 18, `unique bases ${r.unique}`);
     assert.ok(r.mean >= 120, `mean |v| ${r.mean}`);
@@ -72,7 +72,7 @@ describe("0.23.1 centre-collapse hotfix (Fix F)", () => {
   });
 
   it("both new toggles off restore the 0.23.0 centre collapse on seed 42", () => {
-    const r = t100(42, { ideoDiffusionIdeologyOnly: false, ideoFusionPreserveNorm: false });
+    const r = t100(42, { ideoDiffusionIdeologyOnly: false, ideoFusionPreserveNorm: false, fairTieBreak: false, twinOpening: false, exhaustionCurve: false, uncappedGainTech: false, colonialRevival: false, oneColonyPerTurn: false, indepSameCooldown: false });
     assert.ok(r.share >= 0.75, `expected 0.23.0 collapse, got ${r.share} (${r.centre}/${r.n})`);
     assert.ok(r.mean < 90, `mean |v| should shrink, got ${r.mean}`);
   });

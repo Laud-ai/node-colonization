@@ -76,7 +76,7 @@ test("0.21.0 waves fire, stay capped, and stall when the founder can't supply", 
   assert.ok(opened > 0, "waves open");
   assert.ok(waveFounds <= opened, `wave colonies (${waveFounds}) ≤ waves opened (${opened}) × waveMaxColonies 1`);
   // supply brake: a bloc with 2+ colonies and no feed surplus loses its wave
-  const rng = mulberry32(5); const H = createGame(42, rng); applyRules(H, { ideologyVectors: false, cultureHeritage: false });
+  const rng = mulberry32(5); const H = createGame(42, rng); applyRules(H, { ideologyVectors: false, cultureHeritage: false, fairTieBreak: false, twinOpening: false, exhaustionCurve: false, uncappedGainTech: false, colonialRevival: false, oneColonyPerTurn: false, indepSameCooldown: false });
   let tested = false;
   for (let t = 0; t < 80 && !tested; t++) {
     runTurn(H, rng);

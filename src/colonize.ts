@@ -10,10 +10,10 @@
  * - Brakes: a wave ends when the founder can't supply its colonies; `foundPerBlocPerTurn` per bloc per turn.
  * Wave / daughter colonies are ordinary colonies (Tiago: rushed colonies are NOT less loyal).
  */
-import { inheritIdeology } from "./ideology.js";
+import { hash32, inheritIdeology } from "./ideology.js";
 import { inheritCulture } from "./culture.js";
 import type { Body, Colony, EarthBloc, GameState } from "./types.js";
-import type { Rng } from "./rng.js";
+import { chance, type Rng } from "./rng.js";
 import { ruleNum, ruleOn } from "./rules.js";
 import { colonyLevel, rp, strainOf } from "./nodes.js";
 import { isIndependent, freeOwnNonBaseLines } from "./l3.js";
@@ -46,7 +46,7 @@ export function rivalPull(G: GameState, bloc: string): number {
 }
 export function pressureRate(G: GameState, b: EarthBloc): number {
   const filled = b.excess.filter((s) => s.claimedBy).length;
-  let r = ruleNum(G, "pressureBase") + ruleNum(G, "pressurePerSlot") * filled + ruleNum(G, "pressurePerRival") * rivalPull(G, b.name);
+  let r = ruleNum(G, "pressureBase") + ruleNum(G, "pressurePerSlot") * filled + ruleNum(G, "pressurePerRival") * rivalPull(G, b.name) + (on(G, "uncappedGainTech") ? 0.04 * b.tech : 0);
   if (!ownCols(G, b.name).length) r *= ruleNum(G, "pressureZeroBoost");
   const w = G.waves?.[b.name];
   // wave: faster meter, plus a catch-up push that fills the wave threshold within the window at full strength
@@ -55,23 +55,36 @@ export function pressureRate(G: GameState, b: EarthBloc): number {
 }
 /** Colonies ever founded by the bloc (revolutions don't reset it). */
 const foundedBy = (G: GameState, bloc: string) => G.blocFounded?.[bloc] ?? 0;
+const EXHAUST_DECAY = Math.exp(-1 / 60);
 function syncFounded(G: GameState): void {
   const f = (G.blocFounded ??= {});
+  const ex = (G.blocExhaustion ??= {});
   const seen = (G.__seenColonies ??= new Set<string>());
   for (const c of G.colonies) {
     if (seen.has(c.id)) continue;
     seen.add(c.id);
-    if (c.patron !== "Independent" && !c.nomad) f[c.patron] = (f[c.patron] ?? 0) + 1;
+    if (c.patron !== "Independent" && !c.nomad) {
+      f[c.patron] = (f[c.patron] ?? 0) + 1;
+      ex[c.patron] = (ex[c.patron] ?? 0) + 1;
+    }
   }
 }
 const supplyOk = (G: GameState, bloc: string) => ownCols(G, bloc).length < 2 || hasNationFeedSurplus(G, bloc);
-const thrFor = (G: GameState, bloc: string) => ruleNum(G, "pressureThreshold") * (1 + ruleNum(G, "pressureGrowth") * foundedBy(G, bloc));
+export function exhaustionOf(G: GameState, bloc: string): number {
+  if (!on(G, "exhaustionCurve")) return foundedBy(G, bloc);
+  return (G.blocExhaustion?.[bloc] ?? 0) + 0.5 * ownCols(G, bloc).length;
+}
+const thrFor = (G: GameState, bloc: string) => ruleNum(G, "pressureThreshold") * (1 + ruleNum(G, "pressureGrowth") * exhaustionOf(G, bloc));
 const capOk = (G: GameState, bloc: string) => (G.foundThisTurn?.[bloc] ?? 0) < ruleNum(G, "foundPerBlocPerTurn");
+const tieBreak = (G: GameState, a: EarthBloc, b: EarthBloc): number =>
+  on(G, "fairTieBreak")
+    ? hash32(G.seed, G.turn, a.name, "found-tie") - hash32(G.seed, G.turn, b.name, "found-tie")
+    : a.name.localeCompare(b.name);
 
-function openWave(G: GameState, bloc: string, body: Body, trigger: string): void {
+function openWave(G: GameState, bloc: string, body: Body, trigger: string, minStrength = 0): void {
   if (!on(G, "firstFoundingWave")) return;
   const rivals = G.colonies.filter((c) => c.body === body && c.patron !== bloc && !c.nomad).length;
-  const strength = Math.min(1, ruleNum(G, "waveRivalScale") * rivals);
+  const strength = Math.max(minStrength, Math.min(1, ruleNum(G, "waveRivalScale") * rivals));
   const until = G.turn + ruleNum(G, "waveTurns") + Math.floor(strength / 0.5) * 2;
   (G.waves ??= {})[bloc] = { body, start: G.turn, until, strength, founded: 0, trigger };
   pushLog(G, `🌊 WAVE: ${bloc} opens a colonization wave on ${body} (strength ${strength.toFixed(2)}, ${rivals} rival colon${rivals === 1 ? "y" : "ies"}; until T${until}).`, true);
@@ -98,7 +111,7 @@ export function foundFor(G: GameState, b: EarthBloc, rng: Rng, o: { body?: Body;
   if (o.parent) { col.parentId = o.parent.id; o.parent.lastDaughterTurn = G.turn; inheritIdeology(G, col, o.parent); inheritCulture(G, col, o.parent); }
   G.colonies.push(col);
   b.colonies += 1;
-  if (!isUncappedFounder(b.name)) b.tech = Math.max(0, b.tech - tax);
+  if (!isUncappedFounder(b.name) || on(G, "uncappedGainTech")) b.tech = Math.max(0, b.tech - tax);
   G.lastFoundTurn = G.turn;
   (G.foundThisTurn ??= {})[b.name] = (G.foundThisTurn[b.name] ?? 0) + 1;
   if (inWave) wave!.founded++;
@@ -150,45 +163,118 @@ export function colonizationPhase(G: GameState, rng: Rng): void {
   if (!colonizationOn(G)) { tryFound(G, rng); return; }
   G.foundThisTurn = {};
   syncFounded(G);
-  const thrOf = (bloc: string) => ruleNum(G, "pressureThreshold") * (1 + ruleNum(G, "pressureGrowth") * foundedBy(G, bloc));
+  // 0.25.0 (exhaustionCurve): gradual exponential decay (e^(-age/40)) each turn
+  if (on(G, "exhaustionCurve") && G.blocExhaustion) {
+    for (const k of Object.keys(G.blocExhaustion)) {
+      G.blocExhaustion[k] = (G.blocExhaustion[k] ?? 0) * EXHAUST_DECAY;
+      if (G.blocExhaustion[k]! < 1e-4) G.blocExhaustion[k] = 0;
+    }
+  }
+  const thrOf = (bloc: string) => thrFor(G, bloc);
+  const oneCap = on(G, "oneColonyPerTurn");
+  const turnTaken = () => oneCap && G.lastFoundTurn === G.turn;
+
+  // 0.25.0 (twinOpening): Wave 1 opens competing Moon waves for USA & China on turn 1
+  if (on(G, "twinOpening") && on(G, "firstFoundingWave") && !G.openingWave1Done) {
+    G.openingWave1Done = true;
+    for (const name of ["United States", "China"]) {
+      if (G.blocs.some((b) => b.name === name) && !G.waves?.[name]) {
+        openWave(G, name, "Moon", "twin opening wave 1", 0.85);
+      }
+    }
+  }
+
   // wave upkeep + supply brake
   for (const [bloc, w] of Object.entries(G.waves ?? {})) {
     if (G.turn > w.until) { delete G.waves![bloc]; pushLog(G, `🌊 WAVE ends: ${bloc} on ${w.body} (${w.founded} wave colon${w.founded === 1 ? "y" : "ies"}).`); continue; }
     if (!supplyOk(G, bloc)) { delete G.waves![bloc]; pushLog(G, `🌊 WAVE stalls: ${bloc} can't supply its new colonies on ${w.body}.`, true); }
   }
+
   const P = (G.pressure ??= {});
+
+  // 0.25.0 (colonialRevival): rare revival wave when a former colonial power lost its colonies to revolution
+  if (on(G, "colonialRevival") && on(G, "colonizationWaves")) {
+    for (const b of G.blocs) {
+      if (foundedBy(G, b.name) < 1) continue;
+      if ((G.blocRevLostCount?.[b.name] ?? 0) < 1) continue;
+      if (ownCols(G, b.name).length > 0) continue;
+      if (G.waves?.[b.name]) continue;
+      if (G.turn - (G.blocLastRevival?.[b.name] ?? -999) < 40) continue;
+      if (!chance(rng, 0.04)) continue;
+      (G.blocLastRevival ??= {})[b.name] = G.turn;
+      if (G.blocExhaustion) G.blocExhaustion[b.name] = 0;
+      const body = foundingBodyFor(G, b.name, socialAffinity);
+      openWave(G, b.name, body, "colonial revival", 0.5);
+      P[b.name] = Math.max(P[b.name] ?? 0, thrOf(b.name));
+      pushLog(G, `🔥 REVIVAL: ${b.name} launches a colonial revival wave on ${body} after losing its earlier colonies to revolution!`, true);
+      G.turnAnnouncements.push(`${b.name} launches a colonial revival wave on ${body}.`);
+      break;
+    }
+  }
+
   if (on(G, "colonizationWaves")) {
     for (const b of G.blocs) P[b.name] = (P[b.name] ?? 0) + pressureRate(G, b);
-    // A) waves: fast + cheap on the wave body (no cooldown)
-    for (const b of G.blocs) {
+    // A) waves: fast + cheap on the wave body (ordered by pressure + fair tie-break when 0.25.0 rules are on; BLOC_ORDER when off)
+    const waveBlocs = G.blocs.filter((b) => {
       const w = G.waves?.[b.name];
-      if (!w || w.founded >= ruleNum(G, "waveMaxColonies")) continue;
-      if ((P[b.name] ?? 0) < ruleNum(G, "pressureThreshold") * ruleNum(G, "waveThresholdFactor") || !capOk(G, b.name) || !bodyOpen(G, b.name, w.body)) continue;
+      if (!w || w.founded >= ruleNum(G, "waveMaxColonies")) return false;
+      return (P[b.name] ?? 0) >= ruleNum(G, "pressureThreshold") * ruleNum(G, "waveThresholdFactor")
+        && capOk(G, b.name) && bodyOpen(G, b.name, w.body);
+    });
+    if (on(G, "fairTieBreak") || oneCap) waveBlocs.sort((a, b) => (P[b.name] ?? 0) - (P[a.name] ?? 0) || tieBreak(G, a, b));
+    for (const b of waveBlocs) {
+      if (turnTaken()) break;
+      const w = G.waves![b.name]!;
       foundFor(G, b, rng, { body: w.body, tags: ["wave"] });
       syncFounded(G);
       P[b.name] = 0;
+      if (oneCap) break;
     }
-    // B) pressure: first colony skips the cooldown, later ones wait for it; supply brake
+    // B) pressure: first colony skips the cooldown (unless 1-per-turn already used), later ones wait for it; supply brake
     const ready = G.blocs.filter((b) => (P[b.name] ?? 0) >= thrOf(b.name) && capOk(G, b.name))
-      .sort((a, b) => (P[b.name] ?? 0) - (P[a.name] ?? 0) || a.name.localeCompare(b.name));
+      .sort((a, b) => {
+        // Wave 2 partner goes first on the turn right after Wave 2 opened
+        if (G.wave2Partner === a.name) return -1;
+        if (G.wave2Partner === b.name) return 1;
+        return (P[b.name] ?? 0) - (P[a.name] ?? 0) || tieBreak(G, a, b);
+      });
     let firsts = 0;
     for (const b of ready) {
+      if (turnTaken()) break;
       const firstEver = foundedBy(G, b.name) === 0;
       if (firstEver && firsts >= 1) continue; // one first colony per turn (staggered)
       if (!firstEver && (!foundingCooldownReady(G) || !supplyOk(G, b.name))) { P[b.name] = Math.min(P[b.name]!, thrOf(b.name)); continue; }
       if (firstEver) firsts++;
+      const isNonStarterFirst = firstEver && b.name !== "United States" && b.name !== "China";
       foundFor(G, b, rng, { tags: ["pressure"] });
       syncFounded(G);
       P[b.name] = 0;
+      if (G.wave2Partner === b.name) G.wave2Partner = undefined;
+      // 0.25.0 (twinOpening): Wave 2 pairs the two readiest non-US/China blocs from ANY alliance
+      if (on(G, "twinOpening") && !G.openingWave2Done && isNonStarterFirst) {
+        G.openingWave2Done = true;
+        const partner = G.blocs
+          .filter((o) => o.name !== b.name && o.name !== "United States" && o.name !== "China" && foundedBy(G, o.name) === 0)
+          .sort((x, y) => (P[y.name] ?? 0) - (P[x.name] ?? 0) || y.tech - x.tech || tieBreak(G, x, y))[0];
+        if (partner) {
+          G.wave2Partner = partner.name;
+          P[partner.name] = Math.max(P[partner.name] ?? 0, thrOf(partner.name));
+          pushLog(G, `🌊 WAVE 2 PAIR: ${b.name} & ${partner.name} open the second colonial wave together.`, true);
+        }
+      }
+      if (oneCap) break;
     }
   }
   // C) daughters from colonies that still hold a free (or droppable) line at the end of the turn
-  if (on(G, "daughterColonies") && G.daughterTurn !== G.turn) {
+  if (on(G, "daughterColonies") && G.daughterTurn !== G.turn && !turnTaken()) {
     const parents = G.colonies.filter((c) => canSeedDaughter(G, c)).sort((x, y) => colonyLevel(y) - colonyLevel(x) || x.id.localeCompare(y.id));
     for (const p of parents) if (tryDaughterAction(G, p, rng)) break;
   }
   // D) 0.20.0 tech-cap founding when nothing else founded this turn
-  if (!Object.keys(G.foundThisTurn).length) tryFound(G, rng);
+  // With 0.25.0 exhaustionCurve + oneColonyPerTurn, waves/pressure/daughters govern pacing (avoiding 1/turn tech spam).
+  if (!Object.keys(G.foundThisTurn).length && !turnTaken() && !(on(G, "exhaustionCurve") && on(G, "oneColonyPerTurn"))) {
+    tryFound(G, rng);
+  }
   syncFounded(G);
 }
 

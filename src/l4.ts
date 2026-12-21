@@ -615,7 +615,7 @@ export function tryRefugeeIndependentFound(
 ): boolean {
   const d = deps();
   const last = G.lastRefugeeFoundTurn ?? -999;
-  if (G.turn - last < 2) return false; // cooldown
+  if (!(G.rules && ruleOn(G, "indepSameCooldown")) && G.turn - last < 2) return false; // cooldown
   if (d.foundingCooldownReady && !d.foundingCooldownReady(G)) return false;
 
   const col = d.makeColony(G, {

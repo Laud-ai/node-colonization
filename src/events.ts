@@ -77,6 +77,7 @@ const MARKERS: { re: RegExp; type: GameEventType; tags: string[] }[] = [
   { re: /^⚑ SOLAR BLOC:/, type: "allianceShift", tags: ["solarBloc"] },
   { re: /^🚀 BELT MILESTONE:/, type: "milestone", tags: ["belt"] },
   { re: /^🌊 WAVE/, type: "wave", tags: [] },
+  { re: /^🔥 REVIVAL:/, type: "wave", tags: ["revival"] },
 ];
 
 /** Colony ids named in a message, in order of appearance (longest names first so "X Prime" beats "X"). */
