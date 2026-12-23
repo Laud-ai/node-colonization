@@ -100,7 +100,7 @@ export function foundFor(G: GameState, b: EarthBloc, rng: Rng, o: { body?: Body;
   if (first && on(G, "firstFoundingWave")) tags.push("first");
   const free = o.parent || (first && on(G, "firstFoundingWave")) || inWave;
   const tax = free ? 0 : Math.min(b.tech, foundingTax(b));
-  const { specialty, requires } = rollSpecialtyRequiresForPatron(G, b.name, rng);
+  const { specialty, requires } = rollSpecialtyRequiresForPatron(G, b.name, rng, body);
   const col = makeColony(G, {
     patron: b.name, body, specialty, requires,
     culture: o.parent ? o.parent.culture.slice() : [CULTURES[b.name] || "Mixed"],

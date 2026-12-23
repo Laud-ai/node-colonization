@@ -1,3 +1,4 @@
+import { realisticBlocExcessPool, rollRealisticSpecialtyRequires } from "./realisticMode.js";
 import { tickGeopolitics } from "./l7.js";
 import * as crises from "./crises.js";
 import { colonizationPhase, tryDaughterAction } from "./colonize.js";
@@ -227,7 +228,7 @@ export function pushLog(G: GameState, msg: string, imp = false): void {
 function makeSlot(node: NodeType): ExcessSlot { return { node, claimedBy: null }; }
 
 function excessPool(mode: GameMode, name: string): readonly NodeType[] {
-  if (mode === "realistic") return SPECIALTIES[name] || NODES;
+  if (mode === "realistic") return realisticBlocExcessPool(name) || SPECIALTIES[name] || NODES;
   return NODES;
 }
 
@@ -328,17 +329,15 @@ export function makeColony(G: GameState, cfg: {
   return c;
 }
 
-export function rollSpecialtyRequires(rng: Rng, mode: GameMode): { specialty: NodeType; requires: NodeType } {
-  const specialty = mode === "realistic"
-    ? pick(rng, FOUNDING_SPECS)
-    : pick(rng, NODES);
+export function rollSpecialtyRequires(rng: Rng, mode: GameMode, body: Body = "Moon"): { specialty: NodeType; requires: NodeType } {
+  if (mode === "realistic") return rollRealisticSpecialtyRequires(rng, body);
+  const specialty = pick(rng, NODES);
   const requires = pick(rng, NODES.filter((n) => n !== specialty));
   return { specialty, requires };
 }
 
-export function createGame(seed: number, rng?: Rng): GameState {
+export function createGame(seed: number, rng?: Rng, gameMode: GameMode = "random"): GameState {
   const r = rng ?? mulberry32(seed);
-  const gameMode: GameMode = "random";
   const G: GameState = {
     turn: 1, seed, gameMode, blocs: [], colonies: [], bodyTF: { Moon: 0, Mars: 0, Belt: 0, Venus: 0, Mercury: 0, Jupiter: 0, Saturn: 0 },
     log: [], nameSerial: {}, nextColonyId: 1, pendingFoundings: [], turnAnnouncements: [],
@@ -350,12 +349,12 @@ export function createGame(seed: number, rng?: Rng): GameState {
   };
   for (const name of BLOC_ORDER) G.blocs.push(makeBloc(name, r, gameMode));
   // US / China patron Moon starters; specialty + requires fully random in random mode.
-  const usRoll = rollSpecialtyRequires(r, gameMode);
+  const usRoll = rollSpecialtyRequires(r, gameMode, "Moon");
   const us = makeColony(G, {
     patron: "United States", body: "Moon", specialty: usRoll.specialty, requires: usRoll.requires,
     culture: ["American"], ideology: ["Democratic Free Market"], rng: r,
   });
-  const cnRoll = rollSpecialtyRequires(r, gameMode);
+  const cnRoll = rollSpecialtyRequires(r, gameMode, "Moon");
   const cn = makeColony(G, {
     patron: "China", body: "Moon", specialty: cnRoll.specialty, requires: cnRoll.requires,
     culture: ["Chinese"], ideology: ["Chinese Socialism"], rng: r,
@@ -1764,15 +1763,18 @@ export function nationFeedableNodes(G: GameState, patron: string): NodeType[] {
 
 /** Bias requires toward what a sibling can actually feed (0.8.1). */
 export function rollSpecialtyRequiresForPatron(
-  G: GameState, patron: string, rng: Rng
+  G: GameState, patron: string, rng: Rng, body: Body = "Moon"
 ): { specialty: NodeType; requires: NodeType } {
   const feedable = nationFeedableNodes(G, patron);
+  if (G.gameMode === "realistic") {
+    return rollRealisticSpecialtyRequires(rng, body, feedable);
+  }
   if (feedable.length) {
     const requires = pick(rng, feedable);
     const specialty = pick(rng, NODES.filter((n) => n !== requires));
     return { specialty, requires };
   }
-  return rollSpecialtyRequires(rng, G.gameMode);
+  return rollSpecialtyRequires(rng, G.gameMode, body);
 }
 
 export function tryFound(G: GameState, rng: Rng): boolean {
@@ -1799,7 +1801,7 @@ export function tryFound(G: GameState, rng: Rng): boolean {
   const winner = ready[0]!;
   const body = resolveFoundingBody(G, winner.name, foundingBodyFor(G, winner.name, socialAffinity), socialAffinity);
   if (!body) return false;
-  const { specialty, requires } = rollSpecialtyRequiresForPatron(G, winner.name, rng);
+  const { specialty, requires } = rollSpecialtyRequiresForPatron(G, winner.name, rng, body);
   const col = makeColony(G, {
     patron: winner.name, body, specialty, requires,
     culture: [CULTURES[winner.name] || "Mixed"],

@@ -16,6 +16,9 @@ export interface RuleDef {
 }
 
 export const RULE_DEFS: RuleDef[] = [
+  // 0.30.0 Realistic Sim Mode (default false = Random mode / exact 0.29.0 parity)
+  { id: "realisticMode", label: "Realistic sim mode (0.30.0)", group: "Core", kind: "bool", def: false, legacy: false,
+    help: "Patterned Earth bloc profiles & physical body niches (Moon ice/mining, Mars habitats/water, Venus clouds, Mercury solar, Belt resources, outer icy moons) with realistic life-support & industrial needs. Off = Random mode (fully randomized, 0.29.0 parity)." },
   { id: "foundCooldownBase", label: "Founding cooldown (base turns)", group: "Growth", kind: "number", def: 2, legacy: 0, min: 0, max: 10, step: 1,
     help: "Minimum turns between any two colony foundings." },
   { id: "foundCooldownPerColony", label: "Extra cooldown per existing colony", group: "Growth", kind: "number", def: 0.4, legacy: 0, min: 0, max: 2, step: 0.05,

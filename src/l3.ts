@@ -186,7 +186,7 @@ export interface L3Deps {
     culture: string[]; ideology: string[]; name?: string; liegeId?: string | null;
     rng?: Rng;
   }) => Colony;
-  rollSpecialtyRequires: (rng: Rng, mode: GameState["gameMode"]) => { specialty: NodeType; requires: NodeType };
+  rollSpecialtyRequires: (rng: Rng, mode: GameState["gameMode"], body?: Body) => { specialty: NodeType; requires: NodeType };
   findSources: (G: GameState, actor: Colony, node: NodeType) => L3TradeSource[];
   socialAffinity: (G: GameState, a: Colony, b: Colony) => number;
   findLine: (c: Colony, lineId: string) => LogisticsLine | undefined;
@@ -796,7 +796,7 @@ export function tryIndependentFound(G: GameState, founder: Colony, rng: Rng): bo
 
   const paid = payIndependentFoundingCost(G, founder);
   if (!paid) return false;
-  const { specialty, requires } = d.rollSpecialtyRequires(rng, G.gameMode);
+  const { specialty, requires } = d.rollSpecialtyRequires(rng, G.gameMode, body);
 
   const col = d.makeColony(G, {
     patron: INDEPENDENT_PATRON,

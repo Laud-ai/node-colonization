@@ -1041,3 +1041,11 @@ th {
 .cult-badge.revival { background: #7c2d12; color: #ffedd5; }
 .history li[data-ev-tags~="new-people"], .history li[data-ev-tags~="creole"] { color: #c4b5fd; }
 .history li[data-ev-tags~="dialect"], .history li[data-ev-tags~="assimilation"], .history li[data-ev-tags~="revival"] { color: #fcd34d; }
+
+/* 0.30.0 Realistic Sim Mode lobby toggle & HUD badge */
+.mode-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: rgba(15, 23, 42, 0.7); }
+.mode-toggle .mode-lbl { font-size: 11px; color: var(--muted, #94a3b8); margin-right: 4px; font-weight: 600; letter-spacing: 0.03em; }
+.mode-toggle button { padding: 3px 9px; font-size: 12px; border-radius: 4px; border: 1px solid transparent; background: transparent; color: #94a3b8; cursor: pointer; }
+.mode-toggle button.selected { background: #1e3a5f; border-color: #60a5fa; color: #f8fafc; font-weight: 600; }
+.mode-toggle button[data-sim-mode="realistic"].selected { background: #14532d; border-color: #34d399; color: #ecfdf5; }
+.realistic-badge { background: rgba(20, 83, 45, 0.85) !important; border: 1px solid #34d399; color: #a7f3d0 !important; letter-spacing: 0.08em; }

@@ -1,6 +1,13 @@
 {
-  "live": "0.29.0",
+  "live": "0.30.0",
   "versions": [
+    {
+      "version": "0.30.0",
+      "summary": "Realistic Sim Mode",
+      "available": true,
+      "date": "2026-12-23",
+      "path": "versions/0.30.0/index.html"
+    },
     {
       "version": "0.29.0",
       "summary": "Smart Colony Placement",

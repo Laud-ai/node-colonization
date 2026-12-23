@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Solar Logistics — 0.29.0</title>
+    <title>Solar Logistics — 0.30.0</title>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
@@ -11,7 +11,7 @@
     <div id="setupScreen" class="setup-screen">
       <div class="setup-card">
         <div class="setup-brand">
-          <h1>SOLAR LOGISTICS <span class="badge">SETUP / 0.29.0</span></h1>
+          <h1>SOLAR LOGISTICS <span class="badge">SETUP / 0.30.0</span></h1>
           <p class="setup-blurb">
             Pre-simulation lobby for <b>fervor</b> and <b>solar-bloc / diplomacy</b> experiments.
             Pick presets on each tab, confirm the threshold, then begin. Defaults:
@@ -68,6 +68,11 @@
         </div>
 
         <div class="setup-controls">
+          <div class="mode-toggle" id="simModeToggle" role="group" aria-label="Simulation mode" title="Random: fully randomized Earth blocs & colonies (no biases). Realistic: patterned Earth bloc profiles & physical body niches.">
+            <span class="mode-lbl">Sim Mode</span>
+            <button type="button" data-sim-mode="random" class="selected">Random</button>
+            <button type="button" data-sim-mode="realistic">Realistic</button>
+          </div>
           <label class="inline" title="Seed for the new game (blank = random)">
             Seed
             <input id="setupSeed" type="text" placeholder="random" />
@@ -84,7 +89,7 @@
     <div id="playScreen" class="play-screen map-first" hidden>
       <header class="topbar">
         <div class="brand">
-          <h1>SOLAR LOGISTICS <span class="badge">0.29.0 / NEEDS</span></h1>
+          <h1>SOLAR LOGISTICS <span class="badge">0.30.0 / NEEDS</span> <span id="realisticBadge" class="badge realistic-badge" hidden>REALISTIC</span></h1>
           <div class="meta">Turn <b id="turn">1</b> · Acting: <b id="acting">—</b> · Phase: <b id="phase">Colony</b></div>
           <div id="bodyCapPills" class="body-cap-pills" aria-label="Body colony counts"></div>
         </div>

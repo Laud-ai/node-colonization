@@ -314,6 +314,8 @@ function renderBodyCapPills(snap: UiSnapshot): void {
   document.querySelectorAll<HTMLElement>("[data-ext-body]").forEach((btn) => {
     btn.hidden = !snap.moreBodies;
   });
+  const rBadge = document.getElementById("realisticBadge");
+  if (rBadge) rBadge.hidden = !snap.realisticMode;
   const schBtn = document.querySelector<HTMLElement>("[data-schematic-btn]");
   if (schBtn) {
     schBtn.hidden = !snap.schematicSolarMap;
@@ -838,6 +840,19 @@ function renderLog(snap: UiSnapshot): void {
 }
 
 // --- Rules tab ---
+function syncSimModeButtons(): void {
+  const real = !!selectedRules.realisticMode;
+  document.querySelectorAll<HTMLElement>("#simModeToggle [data-sim-mode]").forEach((b) => {
+    b.classList.toggle("selected", (b.dataset.simMode === "realistic") === real);
+  });
+}
+document.getElementById("simModeToggle")?.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest("[data-sim-mode]") as HTMLElement | null;
+  if (!btn?.dataset.simMode) return;
+  selectedRules.realisticMode = btn.dataset.simMode === "realistic";
+  syncSimModeButtons();
+  renderRules();
+});
 function renderRules(): void {
   const el = document.getElementById("rulesForm");
   if (!el) return;
@@ -856,9 +871,10 @@ document.getElementById("rulesForm")?.addEventListener("change", (e) => {
   const id = t.dataset.rule;
   if (!id) return;
   selectedRules[id] = t.type === "checkbox" ? t.checked : Number(t.value);
+  if (id === "realisticMode") syncSimModeButtons();
 });
-document.getElementById("rulesDefault")?.addEventListener("click", () => { selectedRules = defaultRules(); renderRules(); });
-document.getElementById("rulesLegacy")?.addEventListener("click", () => { selectedRules = legacyRules(); renderRules(); });
+document.getElementById("rulesDefault")?.addEventListener("click", () => { selectedRules = defaultRules(); syncSimModeButtons(); renderRules(); });
+document.getElementById("rulesLegacy")?.addEventListener("click", () => { selectedRules = legacyRules(); syncSimModeButtons(); renderRules(); });
 
 // --- Version / Ruleset snapshots ---
 interface VersionEntry { version: string; summary: string; available: boolean; date: string | null; path: string | null; reason?: string }

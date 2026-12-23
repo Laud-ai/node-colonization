@@ -191,6 +191,8 @@ export interface UiSnapshot {
   schematicSolarMap: boolean;
   /** 0.29.0 rule smartColonyPlacement (UI + persisted coordinates). */
   smartColonyPlacement: boolean;
+  /** 0.30.0 rule realisticMode (false = Random mode / 0.29.0 parity). */
+  realisticMode: boolean;
   /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
   interBodyRoutes: InterBodyRouteSnap[];
   /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
@@ -657,7 +659,8 @@ export class GameSession {
   static create(seed: number, options?: GameSessionOptions): GameSession {
     const s = (seed >>> 0) || 1;
     const rng = mulberry32(s);
-    const state = createGame(s, rng);
+    const gameMode = options?.rules?.realisticMode ? "realistic" : "random";
+    const state = createGame(s, rng, gameMode);
     const variantId = options?.variantId ?? DEFAULT_VARIANT_ID;
     const variant = variantById(variantId) ?? defaultVariant();
     applyFervorParams(state, variant.params);
@@ -835,6 +838,7 @@ export class GameSession {
       floatingWindows: !!G.rules && ruleOn(G, "floatingWindows"),
       schematicSolarMap: !!G.rules && ruleOn(G, "schematicSolarMap"),
       smartColonyPlacement: !!G.rules && ruleOn(G, "smartColonyPlacement"),
+      realisticMode: G.gameMode === "realistic",
       interBodyRoutes: snapInterBodyRoutes(G, routes),
       solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),
