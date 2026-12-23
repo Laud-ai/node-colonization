@@ -148,6 +148,12 @@ export interface Colony {
   originPatron?: string;
   /** Turn this colony was founded (for min-age independence gate). */
   foundedTurn?: number;
+  /** 0.29.0 persisted smart placement coordinates & geographic biome (rule smartColonyPlacement). */
+  siteLat?: number;
+  siteLon?: number;
+  siteRock?: string;
+  siteRegion?: string;
+  siteBiome?: string;
   /** 0.21.0 daughter colonies: the parent colony id (lineage). */
   parentId?: string;
   /** 0.21.0 how it was founded: "pressure" | "wave" | "first" | "daughter" | "tech" … */

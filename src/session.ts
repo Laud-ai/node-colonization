@@ -1,3 +1,4 @@
+import { ensureColonyPlacements } from "./placement.js";
 import { foreignRuler } from "./cultureDynamics.js";
 import { applyRules, ruleNum, ruleOn, type Rules } from "./rules.js";
 import { colonyHistory, type HistoryEra } from "./events.js";
@@ -118,6 +119,8 @@ export interface ColonySnap {
   projectsDone: string[]; projectActive: string | null; projectProgress: number;
   /** 0.13.1 pin alerts (UI read-only). */
   foundedTurn: number | null; proxyAgitation: number; atWar: boolean;
+  /** 0.29.0 smart placement coordinates & biome (absent when smartColonyPlacement is off). */
+  siteLat?: number; siteLon?: number; siteRock?: string; siteRegion?: string; siteBiome?: string;
 }
 export interface ExcessSnap {
   node: NodeType; claimedBy: string | null; claimedName: string | null; color: string;
@@ -186,6 +189,8 @@ export interface UiSnapshot {
   floatingWindows: boolean;
   /** 0.28.0 rule schematicSolarMap (UI only). */
   schematicSolarMap: boolean;
+  /** 0.29.0 rule smartColonyPlacement (UI + persisted coordinates). */
+  smartColonyPlacement: boolean;
   /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
   interBodyRoutes: InterBodyRouteSnap[];
   /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
@@ -422,6 +427,7 @@ function snapColony(G: GameState, c: Colony, actingId: string | null): ColonySna
     bodyLivable: (G.bodyTF[c.body] || 0) >= 10,
     projectsDone: c.projectsDone ?? [], projectActive: c.projectActive ?? null, projectProgress: c.projectProgress ?? 0,
     foundedTurn: c.foundedTurn ?? null,
+    siteLat: c.siteLat, siteLon: c.siteLon, siteRock: c.siteRock, siteRegion: c.siteRegion, siteBiome: c.siteBiome,
     proxyAgitation: c.proxyAgitation || 0,
     atWar: (c.proxyAgitation || 0) > 0 || recentInvasionMention(G, c.name),
   };
@@ -779,6 +785,7 @@ export class GameSession {
 
   snapshot(): UiSnapshot {
     const G = this.state;
+    ensureColonyPlacements(G);
     const acting = getActingColony(G);
     const actingId = acting?.id ?? null;
     const allActed = G.colonies.length > 0 && G.colonies.every((c) => c.acted);
@@ -827,6 +834,7 @@ export class GameSession {
       eventLog: !!G.rules && ruleOn(G, "eventLog"),
       floatingWindows: !!G.rules && ruleOn(G, "floatingWindows"),
       schematicSolarMap: !!G.rules && ruleOn(G, "schematicSolarMap"),
+      smartColonyPlacement: !!G.rules && ruleOn(G, "smartColonyPlacement"),
       interBodyRoutes: snapInterBodyRoutes(G, routes),
       solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),

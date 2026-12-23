@@ -169,7 +169,7 @@ export function renderSolarSchematicSvg(
       const px = l.x + Math.cos(ang) * pipRingR;
       const py = l.y + Math.sin(ang) * pipRingR;
       const sel = c.id === snap.selectedId;
-      const tip = `${c.name} · ${c.independent ? "Independent" : c.patron} · ${c.specialty} · RP ${c.rp}`;
+      const tip = `${c.name}${c.siteRegion ? ` (${c.siteRegion})` : ""} · ${c.independent ? "Independent" : c.patron} · ${c.specialty} · RP ${c.rp}`;
       return `<circle class="sch-pip${sel ? " selected" : ""}" data-sch-colony="${esc(c.id)}" data-sch-colony-body="${l.body}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${sel ? 4.8 : 3.5}" fill="${esc(c.nationColor || "#94a3b8")}" stroke="${sel ? "#fef08a" : "#0b1020"}" stroke-width="${sel ? 1.8 : 1}"><title>${esc(tip)}</title></circle>`;
     }).join("");
 

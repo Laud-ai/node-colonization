@@ -401,6 +401,13 @@ function renderGlobes(snap: UiSnapshot): void {
   }
   if (!sites || sites.seed !== snap.seed) sites = new SiteBook(snap.seed);
   const placed = sites.place(snap.colonies.map((c) => ({ id: c.id, body: c.body })));
+  if (snap.smartColonyPlacement) {
+    for (const c of snap.colonies) {
+      if (c.siteLat !== undefined && c.siteLon !== undefined) {
+        placed.set(c.id, { lat: c.siteLat, lon: c.siteLon, rock: c.siteRock });
+      }
+    }
+  }
   const by: Record<Body, GlobeMarker[]> = { Moon: [], Mars: [], Belt: [], Venus: [], Mercury: [], Jupiter: [], Saturn: [] };
   for (const c of snap.colonies) {
     const site = placed.get(c.id)!;
@@ -428,6 +435,7 @@ function renderGlobes(snap: UiSnapshot): void {
       info: [
         c.name,
         `L${c.level} · ${c.body === "Belt" ? `Belt (${site.rock ?? "?"})` : c.body} · ${c.independent ? "Independent" : c.patron}`,
+        ...(c.siteRegion ? [`Site: ${c.siteRegion}${c.siteBiome ? ` · ${c.siteBiome}` : ""}`] : []),
         `Specialty ${c.specialty} (${SPECIALTY_CODE[c.specialty]}) · requires ${c.requires}`,
         `RP ${c.rp} · Nation RP ${c.nationRp}${c.independent ? "" : ` · Fervor ${c.fervor}/${thr}`}`,
         `Ideology: ${ideo}`,
@@ -562,6 +570,7 @@ function renderColonies(snap: UiSnapshot): void {
     return `<div class="${classes}" data-id="${c.id}" style="border-left:4px solid ${esc(nc)}">
       <div class="name">${l6On() ? flagDesignToSvg(c.flag, 21, 14, c.name) + " " : `<span class="dot" style="background:${esc(nc)};display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px"></span>`}${esc(c.name)} <span class="rp">L${c.level}</span> <span class="rp">RP ${c.rp}</span></div>
       <div class="tags">${c.body} · ${esc(c.patron)} · Nation RP ${c.nationRp} · ${c.specialty} · ${c.acted ? "acted" : "waiting"}</div>
+      ${c.siteRegion ? `<div class="tags" data-site-region>📍 ${esc(c.siteRegion)}${c.siteBiome ? ` · ${esc(c.siteBiome)}` : ""}</div>` : ""}
       <div class="tags need">Requires ${c.requires} · lines ${c.logiAvail}/${c.logiCap} (occ ${c.occupied}) · strain ${c.strain}</div>
       ${fervorLine}
       ${clockLine}
@@ -685,6 +694,7 @@ function renderDetail(snap: UiSnapshot): void {
       </div>
       <div class="tags" style="border-left:3px solid ${esc(sel.nationColor || "#64748b")};padding-left:8px">RP ${sel.rp} · Nation RP ${sel.nationRp} · strain ${sel.strain} · ${esc(sel.patron)}</div>
       <div class="tags need">Requires ${sel.requires}</div>
+      ${sel.siteRegion ? `<div class="tags" data-detail-site>📍 ${esc(sel.siteRegion)}${sel.siteBiome ? ` · ${esc(sel.siteBiome)}` : ""}</div>` : ""}
       ${fervorDetail}
       ${clockDetail}
       ${crisesDetail}
