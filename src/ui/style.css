@@ -1066,3 +1066,8 @@ th {
 .outer-moon-bar button.moon-pill:hover { border-color: #60a5fa; color: #f8fafc; }
 .outer-moon-bar button.moon-pill.selected { background: #1e3a8a; border-color: #60a5fa; color: #eff6ff; font-weight: 600; }
 .outer-moon-bar .moon-niche { opacity: 0.72; font-size: 10px; }
+
+/* 0.33.0 Unique History mode toggle & universe profile badge */
+.mode-toggle button[data-unique-history].selected { background: #311042; border-color: #c084fc; color: #f3e8ff; }
+.world-profile-badge { padding: 2px 7px; border-radius: 5px; background: #2e1065; border: 1px solid #a855f7; color: #e9d5ff; font-size: 11px; font-weight: 600; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.world-profile-badge[hidden] { display: none; }

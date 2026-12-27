@@ -1,3 +1,4 @@
+import { applyWorldProfile, rollWorldProfile, type WorldProfile } from "./uniqueHistory.js";
 import { ensureOuterMoons, OUTER_MOONS } from "./outerMoons.js";
 import { ensureColonyPlacements } from "./placement.js";
 import { foreignRuler } from "./cultureDynamics.js";
@@ -206,6 +207,10 @@ export interface UiSnapshot {
   terraformingTextures: boolean;
   outerMoonTargets: boolean;
   preferredOuterMoon: Record<string, string>;
+  /** 0.33.0 Unique History rolled profile & rebalance flags. */
+  rulesRandomizer: boolean;
+  balancedStrainRebalance: boolean;
+  worldProfile: WorldProfile | null;
   /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
   interBodyRoutes: InterBodyRouteSnap[];
   /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
@@ -688,6 +693,11 @@ export class GameSession {
     if (options?.solarBlocParams) applySolarBlocParams(state, options.solarBlocParams);
     applyRules(state, options?.rules);
     if (ruleOn(state, "equalStartMode")) applyEqualStartMode(state);
+    if (ruleOn(state, "rulesRandomizer")) {
+      const wp = rollWorldProfile(seed);
+      applyWorldProfile(state, wp);
+      state.log.push({ turn: 1, msg: `🌌 UNIQUE HISTORY: ${wp.summary}`, imp: true });
+    }
     const session = new GameSession(state, rng);
     session.fervorVariantId = variant.id;
     session.solarVariantId = solar.id;
@@ -888,6 +898,9 @@ export class GameSession {
       terraformingTextures: !!G.rules && ruleOn(G, "terraformingTextures"),
       outerMoonTargets: !!G.rules && ruleOn(G, "outerMoonTargets"),
       preferredOuterMoon: { ...(G.preferredOuterMoon ?? {}) },
+      rulesRandomizer: !!G.rules && ruleOn(G, "rulesRandomizer"),
+      balancedStrainRebalance: !!G.rules && ruleOn(G, "balancedStrainRebalance"),
+      worldProfile: G.worldProfile ?? null,
       interBodyRoutes: snapInterBodyRoutes(G, routes),
       solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),

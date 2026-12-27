@@ -388,6 +388,14 @@ function renderBodyCapPills(snap: UiSnapshot): void {
   });
   const rBadge = document.getElementById("realisticBadge");
   if (rBadge) rBadge.hidden = !snap.realisticMode;
+  const wpBadge = document.getElementById("worldProfileBadge");
+  if (wpBadge) {
+    wpBadge.hidden = !snap.worldProfile;
+    if (snap.worldProfile) {
+      wpBadge.textContent = `🌌 ${snap.worldProfile.summary}`;
+      wpBadge.title = snap.worldProfile.traits.map((t) => t.label).join(" · ");
+    }
+  }
   const undoBtn = document.getElementById("btnUndo") as HTMLButtonElement | null;
   if (undoBtn) undoBtn.disabled = !snap.canUndo;
   syncSplitPickers(snap.moreBodies);
@@ -936,8 +944,17 @@ function syncSimModeButtons(): void {
   document.querySelectorAll<HTMLElement>("#simModeToggle [data-sim-mode]").forEach((b) => {
     b.classList.toggle("selected", b.dataset.simMode === mode);
   });
+  const uh = document.getElementById("btnUniqueHistory");
+  if (uh) uh.classList.toggle("selected", !!selectedRules.rulesRandomizer);
 }
 document.getElementById("simModeToggle")?.addEventListener("click", (e) => {
+  const uhBtn = (e.target as HTMLElement).closest("[data-unique-history]") as HTMLElement | null;
+  if (uhBtn) {
+    selectedRules.rulesRandomizer = !selectedRules.rulesRandomizer;
+    syncSimModeButtons();
+    renderRules();
+    return;
+  }
   const btn = (e.target as HTMLElement).closest("[data-sim-mode]") as HTMLElement | null;
   if (!btn?.dataset.simMode) return;
   const m = btn.dataset.simMode;
@@ -964,7 +981,7 @@ document.getElementById("rulesForm")?.addEventListener("change", (e) => {
   const id = t.dataset.rule;
   if (!id) return;
   selectedRules[id] = t.type === "checkbox" ? t.checked : Number(t.value);
-  if (id === "realisticMode" || id === "equalStartMode") syncSimModeButtons();
+  if (id === "realisticMode" || id === "equalStartMode" || id === "rulesRandomizer") syncSimModeButtons();
 });
 document.getElementById("rulesDefault")?.addEventListener("click", () => { selectedRules = defaultRules(); syncSimModeButtons(); renderRules(); });
 document.getElementById("rulesLegacy")?.addEventListener("click", () => { selectedRules = legacyRules(); syncSimModeButtons(); renderRules(); });

@@ -16,6 +16,11 @@ export interface RuleDef {
 }
 
 export const RULE_DEFS: RuleDef[] = [
+  // 0.33.0 Unique History Randomizer & 50/50 Needs/Body Specialization Rebalance (off = exact 0.32.0)
+  { id: "rulesRandomizer", label: "Unique History (seeded rules randomizer, 0.33.0)", group: "Core", kind: "bool", def: false, legacy: false,
+    help: "Deterministically rolls a coherent 6-lever Universe Profile from the game seed (Earth loyalty vs breakaway, nomad threat, ideology drift, trade friction, colonial revival, frontier harshness) so each seed plays out a genuinely different history. Off = 0.32.0." },
+  { id: "balancedStrainRebalance", label: "Balanced strain & body specialization (0.33.0)", group: "Core", kind: "bool", def: true, legacy: false,
+    help: "Rebalances colony baselines with scientifically grounded body specializations (Moon Logistics, Mercury Energy, Mars Water/Habitat, Venus Science, Belt Resources, Outer Moons Water/Thrust) so roughly half of colonies stay stable while half genuinely face strain. Off = 0.32.0." },
   // 0.32.0 NASA Textures, Progressive Terraforming & Inhabitable Outer Moons (off = exact 0.31.0)
   { id: "terraformingTextures", label: "Progressive terraforming textures (0.32.0)", group: "UI", kind: "bool", def: true, legacy: false,
     help: "Swaps Mars, Venus, and Mercury 3D globe textures across 4 topography-grounded stages (dry NASA -> flooded basins -> greening continents -> lush ocean world) as bodyTF advances. Moon & airless bodies remain bare. Off = 0.31.0." },

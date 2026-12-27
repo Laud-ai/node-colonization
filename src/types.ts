@@ -1,3 +1,4 @@
+import type { WorldProfile } from "./uniqueHistory.js";
 export type Alliance = "West" | "East" | "Neutral";
 export type Body = "Moon" | "Mars" | "Belt" | "Venus" | "Mercury" | "Jupiter" | "Saturn";
 
@@ -294,6 +295,7 @@ export interface IndependentGroupSnap {
 }
 
 export interface GameState {
+  worldProfile?: WorldProfile;
   preferredOuterMoon?: Partial<Record<"Jupiter" | "Saturn", string>>;
   turn: number;
   seed: number;

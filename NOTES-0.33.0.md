@@ -1,0 +1,4 @@
+# 0.33.0 — Unique History Randomizer & Needs/Body Specialization Rebalance
+
+1. **Seeded Rules Randomizer — "Unique History" mode (`rulesRandomizer`, def `false`)**: Toggle `Unique History` in the lobby to deterministically roll a coherent 6-lever Universe Profile from the game seed (Earth Allegiance, Nomad Threat, Ideology Drift, Trade Openness, Colonial Revival, Frontier Harshness). Displayed in the HUD (`#worldProfileBadge`) and logged at Turn 1 so every seed plays out a genuinely different macro-history while remaining 100% reproducible.
+2. **Needs & Body Specialization Rebalance (`balancedStrainRebalance`, def `true`)**: Grounds colony baselines in real planetary niches (Moon Logistics hub, Mercury high-flux Energy, Mars Water/Habitat, Venus cloud Science/Energy, Belt Resources/Depot, Jovian/Saturnian Water/Science/Thrust) so roughly half of colonies stay stable while half genuinely need logistics lines and face strain.

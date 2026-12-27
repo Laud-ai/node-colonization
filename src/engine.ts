@@ -1,3 +1,4 @@
+import { applyBodySpecializationRebalance, pickBalancedRequires, stabilizeOnDevelop } from "./uniqueHistory.js";
 import { isOuterMoonParent, pickOuterMoon } from "./outerMoons.js";
 import { realisticBlocExcessPool, rollRealisticSpecialtyRequires } from "./realisticMode.js";
 import { tickGeopolitics } from "./l7.js";
@@ -327,6 +328,7 @@ export function makeColony(G: GameState, cfg: {
   }
   if (ideologyVectorsOn(G)) seedColonyIdeology(G, c);
   if (cultureOn(G)) seedColonyCulture(G, c);
+  applyBodySpecializationRebalance(G, c);
   if (isOuterMoonParent(c.body) && (!G.rules || ruleOn(G, "outerMoonTargets")) && !c.targetMoon) {
     c.targetMoon = pickOuterMoon(G, c.body, c.specialty, G.preferredOuterMoon?.[c.body]);
   }
@@ -589,6 +591,7 @@ export function develop(G: GameState, c: Colony, rng: Rng): void {
     ?.push({ turn: G.turn, id: c.id, level: colonyLevel(c), patron: c.patron });
   const got = pick(rng, NODES.filter((n) => n !== c.specialty));
   c.developed[got] += 1;
+  stabilizeOnDevelop(G, c);
   if (got === "Logistics") {
     c.logisticsLines.push({
       id: allocLineId(c), name: `${c.name} logistics works`, kind: "develop",
@@ -596,7 +599,7 @@ export function develop(G: GameState, c: Colony, rng: Rng): void {
     });
     pushLog(G, `${c.name} opens logistics works (+1 line).`);
   }
-  c.requires = pick(rng, NODES.filter((n) => n !== got));
+  c.requires = pickBalancedRequires(G, c, got, rng) ?? pick(rng, NODES.filter((n) => n !== got));
   if (got === "Terraforming" && !bodyCanTerraform(G, c.body)) {
     pushLog(G, `${c.name} develops Terraforming, but ${c.body} holds no terraformable atmosphere (no effect).`);
   } else if (got === "Terraforming") {

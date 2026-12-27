@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Solar Logistics — 0.32.0</title>
+    <title>Solar Logistics — 0.33.0</title>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
@@ -11,7 +11,7 @@
     <div id="setupScreen" class="setup-screen">
       <div class="setup-card">
         <div class="setup-brand">
-          <h1>SOLAR LOGISTICS <span class="badge">SETUP / 0.32.0</span></h1>
+          <h1>SOLAR LOGISTICS <span class="badge">SETUP / 0.33.0</span></h1>
           <p class="setup-blurb">
             Pre-simulation lobby for <b>fervor</b> and <b>solar-bloc / diplomacy</b> experiments.
             Pick presets on each tab, confirm the threshold, then begin. Defaults:
@@ -73,6 +73,7 @@
             <button type="button" data-sim-mode="random" class="selected">Random</button>
             <button type="button" data-sim-mode="realistic">Realistic</button>
             <button type="button" data-sim-mode="equal" title="All 14 Earth blocs start simultaneously with equal tech, equal cap, and Neutral allegiance">Equal-Start</button>
+            <button type="button" id="btnUniqueHistory" data-unique-history="true" title="Unique History: deterministically rolls a 6-lever Universe Profile from the game seed">Unique History</button>
           </div>
           <label class="inline" title="Seed for the new game (blank = random)">
             Seed
@@ -90,7 +91,7 @@
     <div id="playScreen" class="play-screen map-first" hidden>
       <header class="topbar">
         <div class="brand">
-          <h1>SOLAR LOGISTICS <span class="badge">0.32.0 / NEEDS</span> <span id="realisticBadge" class="badge realistic-badge" hidden>REALISTIC</span></h1>
+          <h1>SOLAR LOGISTICS <span class="badge">0.33.0 / NEEDS</span> <span id="realisticBadge" class="badge realistic-badge" hidden>REALISTIC</span></h1>
           <div class="meta">Turn <b id="turn">1</b> · Acting: <b id="acting">—</b> · Phase: <b id="phase">Colony</b></div>
           <div id="bodyCapPills" class="body-cap-pills" aria-label="Body colony counts"></div>
         </div>

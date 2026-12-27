@@ -1,6 +1,13 @@
 {
-  "live": "0.32.0",
+  "live": "0.33.0",
   "versions": [
+    {
+      "version": "0.33.0",
+      "summary": "Unique History Randomizer & Needs/Body Specialization Rebalance",
+      "available": true,
+      "date": "2026-12-27",
+      "path": "versions/0.33.0/index.html"
+    },
     {
       "version": "0.32.0",
       "summary": "NASA-Accurate Textures, Progressive Terraforming & Inhabitable Outer Moons",
