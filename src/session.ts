@@ -15,6 +15,7 @@ import {
   canBlocFound,
   foundingTax,
   createGame,
+  applyEqualStartMode,
   finishTurn,
   getActingColony,
   isUncappedFounder,
@@ -193,6 +194,12 @@ export interface UiSnapshot {
   smartColonyPlacement: boolean;
   /** 0.30.0 rule realisticMode (false = Random mode / 0.29.0 parity). */
   realisticMode: boolean;
+  /** 0.31.0 Tier 1 flags & per-turn undo availability. */
+  canUndo: boolean;
+  colonyIconFix: boolean;
+  needsTreeVisuals: boolean;
+  equalStartMode: boolean;
+  atmosphereTerraforming: boolean;
   /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
   interBodyRoutes: InterBodyRouteSnap[];
   /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
@@ -647,6 +654,7 @@ export class GameSession {
   state: GameState;
   rng: Rng;
   selectedId: string | null = null;
+  private undoStack: { state: GameState; selectedId: string | null }[] = [];
   /** Variant id applied at create (for UI). */
   fervorVariantId: string = DEFAULT_VARIANT_ID;
   /** Solar-bloc / diplomacy variant id applied at create (for UI). */
@@ -673,10 +681,12 @@ export class GameSession {
     applySolarBlocParams(state, solar.params);
     if (options?.solarBlocParams) applySolarBlocParams(state, options.solarBlocParams);
     applyRules(state, options?.rules);
+    if (ruleOn(state, "equalStartMode")) applyEqualStartMode(state);
     const session = new GameSession(state, rng);
     session.fervorVariantId = variant.id;
     session.solarVariantId = solar.id;
     session.beginTurn();
+    if (ruleOn(state, "equalStartMode")) { const t0 = Math.max(...state.blocs.map((b) => b.tech)); for (const b of state.blocs) b.tech = t0; }
     session.selectedId = getActingColony(state)?.id ?? state.colonies[0]?.id ?? null;
     return session;
   }
@@ -692,7 +702,7 @@ export class GameSession {
   /** 0.14.0 Needs tree for a colony (read-only). */
   needsTree(id: string): TreeNode[] | null {
     const c = this.state.colonies.find((x) => x.id === id);
-    return c ? needsTree(c) : null;
+    return c ? needsTree(c, !!this.state.rules && ruleOn(this.state, "needsTreeVisuals")) : null;
   }
 
   /** 0.14.0 Supplier cards; move keys only when `id` is the acting colony. */
@@ -716,7 +726,9 @@ export class GameSession {
       move.source.kind === "colony" &&
       !consentsExport(this.state, move.source.colony, actor, move.source.node)
     ) return false;
+    this.pushUndo();
     const ok = applyMove(this.state, actor, move, this.rng);
+    if (!ok) this.undoStack.pop();
     if (ok) {
       const next = this.getActing();
       if (next) this.selectedId = next.id;
@@ -726,8 +738,23 @@ export class GameSession {
 
   importByKey(key: string): boolean { return this.applyByKey(key); }
 
+  private pushUndo(): void {
+    this.undoStack.push({ state: structuredClone(this.state), selectedId: this.selectedId });
+    if (this.undoStack.length > 40) this.undoStack.shift();
+  }
+  canUndo(): boolean { return this.undoStack.length > 0; }
+  undo(): boolean {
+    const prev = this.undoStack.pop();
+    if (!prev) return false;
+    this.state = prev.state;
+    this.selectedId = prev.selectedId;
+    return true;
+  }
+
   pass(): boolean {
+    this.pushUndo();
     const ok = passActingWithRng(this.state, this.rng);
+    if (!ok) this.undoStack.pop();
     if (ok) {
       const next = this.getActing();
       if (next) this.selectedId = next.id;
@@ -738,6 +765,7 @@ export class GameSession {
   autoActOnce(): boolean {
     const actor = this.getActing();
     if (!actor) return false;
+    this.pushUndo();
     autoAct(this.state, actor, this.rng);
     const next = this.getActing();
     if (next) this.selectedId = next.id;
@@ -745,11 +773,12 @@ export class GameSession {
   }
 
   endTurn(): void {
+    this.undoStack.length = 0;
     finishTurn(this.state, this.rng, true);
     this.beginTurn();
   }
 
-  tryFound(): boolean { return tryFound(this.state, this.rng); }
+  tryFound(): boolean { this.pushUndo(); const ok = tryFound(this.state, this.rng); if (!ok) this.undoStack.pop(); return ok; }
   foundingEligible(): boolean { return canFound(this.state); }
 
   renameColony(id: string, name: string): boolean {
@@ -774,6 +803,7 @@ export class GameSession {
   }
 
   simulateTurns(n: number): void {
+    this.undoStack.length = 0;
     const turns = Math.max(0, Math.floor(n));
     if (turns <= 0) return;
     for (const c of sortedColonies(this.state)) {
@@ -839,6 +869,11 @@ export class GameSession {
       schematicSolarMap: !!G.rules && ruleOn(G, "schematicSolarMap"),
       smartColonyPlacement: !!G.rules && ruleOn(G, "smartColonyPlacement"),
       realisticMode: G.gameMode === "realistic",
+      canUndo: this.undoStack.length > 0,
+      colonyIconFix: !!G.rules && ruleOn(G, "colonyIconFix"),
+      needsTreeVisuals: !!G.rules && ruleOn(G, "needsTreeVisuals"),
+      equalStartMode: !!G.rules && ruleOn(G, "equalStartMode"),
+      atmosphereTerraforming: !!G.rules && ruleOn(G, "atmosphereTerraforming"),
       interBodyRoutes: snapInterBodyRoutes(G, routes),
       solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),

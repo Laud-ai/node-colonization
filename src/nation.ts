@@ -161,7 +161,7 @@ export function nationKey(c: Colony): string {
 }
 
 export function nationColorForColony(c: Colony): string {
-  if (isIndependent(c) && c.liegeId) return colorFromLiegeId(c.liegeId);
+  if (isIndependent(c)) return colorFromLiegeId(c.liegeId || c.id);
   return nationColorForEarth(c.patron);
 }
 
@@ -258,6 +258,15 @@ export const BODY_SPECS: readonly BodySpec[] = [
 
 export const CORE_BODIES: readonly Body[] = ["Moon", "Mars", "Belt"];
 export const BODY_PROGRESSION: readonly Body[] = BODY_SPECS.map((s) => s.id);
+
+/** 0.31.0: whether a body can hold a terraformable atmosphere (rule atmosphereTerraforming). */
+export function bodyCanTerraform(G: GameState, body: Body): boolean {
+  if (G.rules && ruleOn(G, "atmosphereTerraforming")) {
+    return body === "Mars" || body === "Venus" || body === "Mercury";
+  }
+  const spec = bodySpecOf(body);
+  return spec ? spec.tfCapable : true;
+}
 
 export function bodySpecOf(body: Body): BodySpec | undefined {
   return BODY_SPECS.find((s) => s.id === body);

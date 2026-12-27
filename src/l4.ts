@@ -1,3 +1,4 @@
+import { elevateConquerorToSolarNation } from "./solarNations.js";
 import { applyAnnexIdeology, ideologyVectorsOn, inheritIdeologyPerturbed } from "./ideology.js";
 import { inheritCulture } from "./culture.js";
 import { ruleNum, ruleOn } from "./rules.js";
@@ -300,6 +301,9 @@ export function annexColony(G: GameState, victor: Colony, defender: Colony): voi
   if (ideologyVectorsOn(G)) applyAnnexIdeology(G, victor, defender);
 
   defender.fervor = 0;
+  if (formerPatron === INDEPENDENT_PATRON && G.rules && ruleOn(G, "indepConquestNation")) {
+    elevateConquerorToSolarNation(G, victor, defender);
+  }
   d.pushLog(
     G,
     `${defender.name} allegiances flip: ${formerPatron}${formerLiege ? `/${formerLiege}` : ""} → ${defender.patron}${defender.liegeId ? `/${defender.liegeId}` : ""}; ideology[0]=${gov}.`,

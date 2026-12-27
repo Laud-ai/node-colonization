@@ -72,7 +72,7 @@ import {
   FOUNDING_COOLDOWN_TURNS, MOON_SOFT_CAP, SOLAR_BLOC_COOLDOWN_TURNS,
   MARS_MOON_MIN_COLONIES, MARS_MOON_RP_SUM,
   foundingBody, foundingBodyFor, foundingCooldownReady, hasNationFeedSurplus,
-  BODY_SPECS, CORE_BODIES, BODY_PROGRESSION, activeBodies, bodySpecOf, bodyColonyCount, bodyColonyCap, bodyHasRoom, canFoundOnBody, nationThrustReachFor, resolveFoundingBody,
+  BODY_SPECS, CORE_BODIES, BODY_PROGRESSION, activeBodies, bodySpecOf, bodyCanTerraform, bodyColonyCount, bodyColonyCap, bodyHasRoom, canFoundOnBody, nationThrustReachFor, resolveFoundingBody,
   nationColorForColony, nationColorForEarth, nationRpEarth, sameNation, allNationRp,
   leadingNation, canFoundMars, hasStrongLunarBasis, hasLunarAllyFeed,
   nationMoonColonies, hasLogisticsExportCapacity,
@@ -336,6 +336,15 @@ export function rollSpecialtyRequires(rng: Rng, mode: GameMode, body: Body = "Mo
   return { specialty, requires };
 }
 
+/** 0.31.0: Equal-start Random mode — all 14 Earth blocs start simultaneously with equal tech, equal cap, and Neutral allegiance. */
+export function applyEqualStartMode(G: GameState): void {
+  for (const b of G.blocs) {
+    b.alliance = "Neutral";
+    b.tech = 0;
+    b.cap = 10;
+  }
+}
+
 export function createGame(seed: number, rng?: Rng, gameMode: GameMode = "random"): GameState {
   const r = rng ?? mulberry32(seed);
   const G: GameState = {
@@ -584,8 +593,7 @@ export function develop(G: GameState, c: Colony, rng: Rng): void {
     pushLog(G, `${c.name} opens logistics works (+1 line).`);
   }
   c.requires = pick(rng, NODES.filter((n) => n !== got));
-  const devSpec = bodySpecOf(c.body);
-  if (got === "Terraforming" && devSpec && !devSpec.tfCapable) {
+  if (got === "Terraforming" && !bodyCanTerraform(G, c.body)) {
     pushLog(G, `${c.name} develops Terraforming, but ${c.body} holds no terraformable atmosphere (no effect).`);
   } else if (got === "Terraforming") {
     G.bodyTF[c.body] = (G.bodyTF[c.body] || 0) + 1;

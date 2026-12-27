@@ -23,6 +23,8 @@ export interface PinStyle {
   camp?: boolean;
   /** 0.19.0: marked Oxygen hoarder (black disc, amber "H", top-left). */
   hoarder?: boolean;
+  /** 0.31.0 (rule colonyIconFix): render Independent pin with its deterministic non-white nation color. */
+  useNationColorForIndep?: boolean;
 }
 
 /** Short specialty codes for the badge (legend in the Rules tab / tooltip). */
@@ -72,8 +74,8 @@ export function drawPinHead(ctx: CanvasRenderingContext2D, size: number, p: PinS
   const R = size * 0.27; // head radius
   ctx.clearRect(0, 0, size, size);
   ctx.save();
-  const fill = p.independent ? "#ffffff" : p.color;
-  const outline = p.independent ? "#000000" : haloFor(p.color);
+  const fill = p.independent && !p.useNationColorForIndep ? "#ffffff" : p.color;
+  const outline = p.independent ? (p.useNationColorForIndep ? "#f8fafc" : "#000000") : haloFor(p.color);
 
   // Fervor ring: 3 segments clockwise from 12 o'clock; lit count + colour (0.15.1 non-colour cue)
   const ringR = R + size * 0.075;

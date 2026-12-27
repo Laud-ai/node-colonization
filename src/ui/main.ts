@@ -292,6 +292,48 @@ function ensureGlobe(body: Body): GlobeView | undefined {
   }
   return globes[body];
 }
+let splitBodies: [Body, Body, Body] = ["Moon", "Mars", "Belt"];
+function applySplitSlots(): void {
+  for (const b of ALL_BODIES) {
+    const el = document.getElementById("globe" + b);
+    if (!el) continue;
+    const idx = splitBodies.indexOf(b);
+    el.classList.toggle("in-split", idx !== -1);
+    el.style.order = idx !== -1 ? String(idx) : "";
+  }
+  const splitBtn = document.querySelector<HTMLElement>('.globe-modes [data-globe-mode="both"]');
+  if (splitBtn) splitBtn.textContent = splitBodies.join(" + ");
+}
+function syncSplitPickers(moreBodies: boolean): void {
+  const avail: readonly Body[] = moreBodies ? ALL_BODIES : ["Moon", "Mars", "Belt"];
+  splitBodies = splitBodies.map((b, i) => (avail.includes(b) ? b : avail[i % avail.length]!)) as [Body, Body, Body];
+  document.querySelectorAll<HTMLSelectElement>("#splitPickers select[data-split-slot]").forEach((sel) => {
+    const slot = Number(sel.dataset.splitSlot);
+    const cur = splitBodies[slot] ?? "Moon";
+    const want = avail.join(",");
+    if (sel.dataset.opts !== want) {
+      sel.innerHTML = avail.map((b) => `<option value="${b}">${b}</option>`).join("");
+      sel.dataset.opts = want;
+    }
+    sel.value = cur;
+  });
+  applySplitSlots();
+}
+document.getElementById("splitPickers")?.addEventListener("change", (e) => {
+  const sel = e.target as HTMLSelectElement;
+  const slot = Number(sel.dataset.splitSlot);
+  if (Number.isNaN(slot)) return;
+  const chosen = sel.value as Body;
+  const prev = splitBodies[slot]!;
+  const other = splitBodies.indexOf(chosen);
+  if (other !== -1 && other !== slot) splitBodies[other] = prev;
+  splitBodies[slot] = chosen;
+  ensureGlobe(chosen);
+  syncSplitPickers(session?.snapshot().moreBodies ?? true);
+  allGlobes().forEach((g) => g.refit());
+  if (session) renderGlobes(session.snapshot());
+});
+applySplitSlots();
 function setGlobeMode(mode: string): void {
   const btn = document.querySelector<HTMLElement>(`.globe-modes [data-globe-mode="${mode}"]`);
   if (!btn) return;
@@ -299,6 +341,9 @@ function setGlobeMode(mode: string): void {
   $("globeWrap").className = `globe-wrap mode-${mode}`;
   const bodyCap = (mode.charAt(0).toUpperCase() + mode.slice(1)) as Body;
   if (ALL_BODIES.includes(bodyCap)) ensureGlobe(bodyCap);
+  if (mode === "both") { for (const b of splitBodies) ensureGlobe(b); applySplitSlots(); }
+  const sp = document.getElementById("splitPickers");
+  if (sp) sp.hidden = mode !== "both";
   allGlobes().forEach((g) => g.refit());
   if (session) renderGlobes(session.snapshot());
 }
@@ -316,6 +361,9 @@ function renderBodyCapPills(snap: UiSnapshot): void {
   });
   const rBadge = document.getElementById("realisticBadge");
   if (rBadge) rBadge.hidden = !snap.realisticMode;
+  const undoBtn = document.getElementById("btnUndo") as HTMLButtonElement | null;
+  if (undoBtn) undoBtn.disabled = !snap.canUndo;
+  syncSplitPickers(snap.moreBodies);
   const schBtn = document.querySelector<HTMLElement>("[data-schematic-btn]");
   if (schBtn) {
     schBtn.hidden = !snap.schematicSolarMap;
@@ -410,6 +458,8 @@ function renderGlobes(snap: UiSnapshot): void {
       }
     }
   }
+  const rps = snap.colonies.map((x) => x.rp).sort((a, b) => a - b);
+  const medianRp = rps.length ? rps[Math.floor(rps.length / 2)]! : 0;
   const by: Record<Body, GlobeMarker[]> = { Moon: [], Mars: [], Belt: [], Venus: [], Mercury: [], Jupiter: [], Saturn: [] };
   for (const c of snap.colonies) {
     const site = placed.get(c.id)!;
@@ -432,7 +482,13 @@ function renderGlobes(snap: UiSnapshot): void {
     by[c.body].push({
       id: c.id, lat: site.lat, lon: site.lon, rock: site.rock, level: c.level, color: c.nationColor || "#64748b",
       independent: c.independent, fervor: c.independent ? null : Math.max(0, c.fervor) / thr,
-      specialty: c.specialty, alert: need, war: c.atWar, fresh, o2Crisis: !!c.oxygenCrisis, camp: !!c.camp, hoarder: !!c.hoarderUntil,
+      specialty: c.specialty,
+      alert: snap.colonyIconFix && c.rp >= medianRp ? false : need,
+      war: c.atWar, fresh,
+      o2Crisis: snap.colonyIconFix && c.rp >= medianRp ? false : !!c.oxygenCrisis,
+      camp: snap.colonyIconFix && c.rp >= medianRp ? false : !!c.camp,
+      hoarder: snap.colonyIconFix && c.rp >= medianRp ? false : !!c.hoarderUntil,
+      useNationColorForIndep: snap.colonyIconFix,
       flagSvg: flagDesignToSvg(c.flag, 30, 20),
       info: [
         c.name,
@@ -521,7 +577,7 @@ function renderNeeds(snap: UiSnapshot): void {
   if (!sel) { el.textContent = "Select a colony (click a pin or a colony card)."; return; }
   const tree = session.needsTree(sel.id);
   if (!tree) return;
-  el.innerHTML = needsTreeHtml(tree, { name: sel.name, color: sel.nationColor || "#64748b", requires: sel.requires });
+  el.innerHTML = needsTreeHtml(tree, { name: sel.name, color: sel.nationColor || "#64748b", requires: sel.requires, enhanced: snap.needsTreeVisuals });
 }
 function renderSuppliers(snap: UiSnapshot): void {
   const el = document.getElementById("suppliers");
@@ -841,15 +897,17 @@ function renderLog(snap: UiSnapshot): void {
 
 // --- Rules tab ---
 function syncSimModeButtons(): void {
-  const real = !!selectedRules.realisticMode;
+  const mode = selectedRules.realisticMode ? "realistic" : selectedRules.equalStartMode ? "equal" : "random";
   document.querySelectorAll<HTMLElement>("#simModeToggle [data-sim-mode]").forEach((b) => {
-    b.classList.toggle("selected", (b.dataset.simMode === "realistic") === real);
+    b.classList.toggle("selected", b.dataset.simMode === mode);
   });
 }
 document.getElementById("simModeToggle")?.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest("[data-sim-mode]") as HTMLElement | null;
   if (!btn?.dataset.simMode) return;
-  selectedRules.realisticMode = btn.dataset.simMode === "realistic";
+  const m = btn.dataset.simMode;
+  selectedRules.realisticMode = m === "realistic";
+  selectedRules.equalStartMode = m === "equal";
   syncSimModeButtons();
   renderRules();
 });
@@ -871,7 +929,7 @@ document.getElementById("rulesForm")?.addEventListener("change", (e) => {
   const id = t.dataset.rule;
   if (!id) return;
   selectedRules[id] = t.type === "checkbox" ? t.checked : Number(t.value);
-  if (id === "realisticMode") syncSimModeButtons();
+  if (id === "realisticMode" || id === "equalStartMode") syncSimModeButtons();
 });
 document.getElementById("rulesDefault")?.addEventListener("click", () => { selectedRules = defaultRules(); syncSimModeButtons(); renderRules(); });
 document.getElementById("rulesLegacy")?.addEventListener("click", () => { selectedRules = legacyRules(); syncSimModeButtons(); renderRules(); });
@@ -953,6 +1011,7 @@ $("moves").addEventListener("click", (e) => {
   const key = btn.getAttribute("data-key");
   if (key) { session.applyByKey(key); render(); }
 });
+document.getElementById("btnUndo")?.addEventListener("click", () => { if (!session) return; if (session.undo()) render(); });
 $("btnAuto").onclick = () => { if (!session) return; session.autoActOnce(); render(); };
 $("btnEnd").onclick = () => { if (!session) return; session.endTurn(); render(); };
 $("btnFound").onclick = () => { if (!session) return; session.tryFound(); render(); };

@@ -16,6 +16,19 @@ export interface RuleDef {
 }
 
 export const RULE_DEFS: RuleDef[] = [
+  // 0.31.0 Tier 1 Quick Fixes & Rules Polish (all off = exact 0.30.0 behaviour)
+  { id: "atmosphereTerraforming", label: "Atmosphere-only terraforming (0.31.0)", group: "Core", kind: "bool", def: true, legacy: false,
+    help: "Restricts terraforming to Mars, Venus, and Mercury (bodies large enough to hold an atmosphere). Airless bodies (Moon, Belt, outer icy moons) raise living standards purely through colony development. Off = 0.30.0 (Moon terraformable)." },
+  { id: "equalStartMode", label: "Equal-start Random mode (0.31.0)", group: "Core", kind: "bool", def: false, legacy: false,
+    help: "All 14 Earth blocs start simultaneously with equal tech, equal cap, and Neutral allegiance (no East/West blocs). Off = standard tiered Earth blocs." },
+  { id: "colonyIconFix", label: "Colony icon & Independent color fix (0.31.0)", group: "UI", kind: "bool", def: true, legacy: false,
+    help: "Prevents strong colonies in the top half of RP from showing failing/collapse pin alerts, and gives Independent colonies distinct non-white colors instead of turning white. Off = 0.30.0 icons." },
+  { id: "needsTreeVisuals", label: "Needs tree clarity & multi-level state (0.31.0)", group: "UI", kind: "bool", def: true, legacy: false,
+    help: "Grey icons only for strain-free developable nodes (prereqs met), unmistakable Requires highlighting, and red state whenever a satisfied node is also needed at a higher level (green only when fully satisfied). Off = 0.30.0." },
+  { id: "smartPlacementRoom", label: "Smart placement: open room & nomad avoidance (0.31.0)", group: "UI", kind: "bool", def: true, legacy: false,
+    help: "Weights open room/emptiness highest in Smart Colony Placement, followed by friendly clustering, rival spacing, and staying very far from nomad/raider camps. Off = 0.30.0 weights." },
+  { id: "indepConquestNation", label: "Independent conquest -> Solar Nation (0.31.0)", group: "Colonization", kind: "bool", def: true, legacy: false,
+    help: "When any colony conquers/annexes an Independent colony, elevates the conqueror into a named Solar Nation with chronicle logging. Off = 0.30.0." },
   // 0.30.0 Realistic Sim Mode (default false = Random mode / exact 0.29.0 parity)
   { id: "realisticMode", label: "Realistic sim mode (0.30.0)", group: "Core", kind: "bool", def: false, legacy: false,
     help: "Patterned Earth bloc profiles & physical body niches (Moon ice/mining, Mars habitats/water, Venus clouds, Mercury solar, Belt resources, outer icy moons) with realistic life-support & industrial needs. Off = Random mode (fully randomized, 0.29.0 parity)." },

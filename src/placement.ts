@@ -220,19 +220,26 @@ export function computeSmartPlacement(G: GameState, c: Colony, placed: Colony[])
     const site: SmartPlacement = { lat, lon, rock: reg.rock, region: reg.region, biome: reg.biome };
 
     // Anti-overlap check against existing colonies on the same body (and same rock for Belt)
+    const roomMode = !G.rules || ruleOn(G, "smartPlacementRoom");
     let minD = 180;
     let bestFriendBonus = 0;
     let minRivalD = 180;
     let hasRival = false;
+    let minNomadD = 180;
+    let hasNomad = false;
     for (const p of peers) {
       if (c.body === "Belt" && p.siteRock !== reg.rock) continue;
       const d = angularDistanceDeg(lat, lon, p.siteLat!, p.siteLon!);
       if (d < minD) minD = d;
+      if (p.nomad && !c.nomad) {
+        hasNomad = true;
+        if (d < minNomadD) minNomadD = d;
+      }
       const rel = factionRelation(G, c, p);
       if (rel === "friendly") {
         // Sweet spot around 18–38° creates recognizable regional clusters without crowding
         const z = (d - 24) / 20;
-        const b = 2.8 * Math.exp(-z * z);
+        const b = (roomMode ? 2.4 : 2.8) * Math.exp(-z * z);
         if (b > bestFriendBonus) bestFriendBonus = b;
       } else if (rel === "rival") {
         hasRival = true;
@@ -242,11 +249,15 @@ export function computeSmartPlacement(G: GameState, c: Colony, placed: Colony[])
 
     // Score components
     const bioScore = biomeAffinityScore(c.specialty, reg.tags);
+    const roomScore = roomMode ? (peers.length ? 5.2 * Math.min(1, minD / 90) : 0) : 0;
     const rivalScore = hasRival
-      ? (minRivalD < 32 ? -2.2 * (1 - minRivalD / 32) : 1.8 * Math.min(1, minRivalD / 80))
+      ? (minRivalD < 32 ? -2.2 * (1 - minRivalD / 32) : (roomMode ? 2.0 : 1.8) * Math.min(1, minRivalD / 80))
+      : 0;
+    const nomadScore = roomMode && hasNomad
+      ? (minNomadD < 70 ? -5.0 * (1 - minNomadD / 70) : 3.4 * Math.min(1, minNomadD / 130))
       : 0;
     const jitter = unit(G.seed, c.body, c.id, k, "sjit") * 0.15;
-    const total = bioScore + bestFriendBonus + rivalScore + jitter;
+    const total = roomScore + bioScore + bestFriendBonus + rivalScore + nomadScore + jitter;
 
     if (minD >= hardSep) {
       if (!bestStrict || total > bestStrict.score) bestStrict = { site, score: total };

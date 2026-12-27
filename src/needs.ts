@@ -69,12 +69,19 @@ export interface TreeNode {
  * developed nodes create dependency strain. Not red just for being the Requires gate or a basal.
  * Grey = not owned but a basic node, or developable (all prerequisites owned). Locked = the rest.
  */
-export function classifyNeed(c: Colony, n: NodeType): NeedState {
+export function classifyNeed(c: Colony, n: NodeType, enhanced = false): NeedState {
+  const need = enhanced ? stackedDepNeeds(c) : null;
+  const short = enhanced ? (extras(c, n) < (need?.[n] || 0)) : false;
   if (n === c.specialty) return "specialty";
-  if ((c.developed[n] || 0) > 0) return "developed";
-  if (extras(c, n) > 0) return "imported";
+  if ((c.developed[n] || 0) > 0) return short ? "missing" : "developed";
+  if (extras(c, n) > 0) return short ? "missing" : "imported";
   if (neededByDeveloped(c, n).length) return "missing";
-  // Basics (Resources, Infrastructure, Energy, Food, Water, Oxygen) are always a possible expansion (Tiago).
+  if (enhanced) {
+    // 0.31.0: grey ONLY when all prerequisites are already satisfied (developable with zero strain)
+    if ((DEPS[n] || []).every((d) => extras(c, d) > 0)) return "expand";
+    return "locked";
+  }
+  // Legacy 0.15.4–0.30.0: Basics are always marked expand.
   if (BASAL_NODES.includes(n) || (DEPS[n] || []).every((d) => extras(c, d) > 0)) return "expand";
   return "locked";
 }
@@ -84,12 +91,12 @@ export function neededByDeveloped(c: Colony, n: NodeType): NodeType[] {
   return NODES.filter((m) => (c.developed[m] || 0) > 0 && (DEPS[m] || []).includes(n));
 }
 
-export function needsTree(c: Colony): TreeNode[] {
+export function needsTree(c: Colony, enhanced = false): TreeNode[] {
   const need = stackedDepNeeds(c);
   return NODES.map((n) => {
     const count = extras(c, n);
     const has = count > 0;
-    const state = classifyNeed(c, n);
+    const state = classifyNeed(c, n, enhanced);
     const src: string[] = [];
     if (c.specialty === n) src.push("specialty");
     if ((c.developed[n] || 0) > 0) src.push(`developed×${c.developed[n]}`);

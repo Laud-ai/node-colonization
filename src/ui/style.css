@@ -1049,3 +1049,11 @@ th {
 .mode-toggle button.selected { background: #1e3a5f; border-color: #60a5fa; color: #f8fafc; font-weight: 600; }
 .mode-toggle button[data-sim-mode="realistic"].selected { background: #14532d; border-color: #34d399; color: #ecfdf5; }
 .realistic-badge { background: rgba(20, 83, 45, 0.85) !important; border: 1px solid #34d399; color: #a7f3d0 !important; letter-spacing: 0.08em; }
+
+/* 0.31.0 Custom 3-way planet split & equal-start mode */
+.split-pickers { display: inline-flex; align-items: center; gap: 3px; }
+.split-pickers[hidden] { display: none; }
+.split-pickers select { padding: 2px 5px; font-size: 11px; border-radius: 4px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; cursor: pointer; }
+.globe-wrap.mode-both .globe-slot { display: none; }
+.globe-wrap.mode-both .globe-slot.in-split { display: block; }
+.mode-toggle button[data-sim-mode="equal"].selected { background: #3b2f0b; border-color: #f59e0b; color: #fef3c7; }

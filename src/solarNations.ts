@@ -353,3 +353,64 @@ export function tickSolarNations(G: GameState, rng: Rng): void {
     trySolarAccession(G, rng);
   }
 }
+
+/**
+ * 0.31.0 (rule `indepConquestNation`): When any colony conquers/annexes an Independent
+ * colony, elevate the conquering colony into a named Solar Nation (joining its existing
+ * Solar Nation if already in one, or founding a new Solar Nation with the conquered colony).
+ */
+export function elevateConquerorToSolarNation(G: GameState, victor: Colony, conquered: Colony): SolarNation | null {
+  if (!G.rules || !ruleOn(G, "indepConquestNation") || !ruleOn(G, "solarNations")) return null;
+  if (!G.solarNations) G.solarNations = {};
+
+  // Ensure victor is Independent and not a nomad camp
+  if (victor.patron !== INDEPENDENT_PATRON) {
+    const oldBloc = blocByName(G, victor.patron);
+    if (oldBloc) oldBloc.colonies = Math.max(0, oldBloc.colonies - 1);
+    victor.patron = INDEPENDENT_PATRON;
+    victor.fervor = 0;
+  }
+  if (victor.nomad) delete victor.nomad;
+  const liegeId = victor.liegeId || victor.id;
+  victor.liegeId = liegeId;
+  conquered.patron = INDEPENDENT_PATRON;
+  conquered.liegeId = liegeId;
+  if (conquered.nomad) delete conquered.nomad;
+
+  // If victor already belongs to a Solar Nation, simply keep it and log accession
+  const existing = G.solarNations[liegeId];
+  if (existing) {
+    const cap = G.colonies.find((c) => c.id === existing.capitalId);
+    if (cap) cap.solarBlocName = existing.name;
+    pushLog(G, `🏛 SOLAR NATION: ${victor.name} absorbs ${conquered.name} into ${existing.name}.`, true);
+    return existing;
+  }
+
+  // Otherwise found a new Solar Nation centered on victor
+  const used = new Set(Object.values(G.solarNations).map((n) => n.name));
+  const dem = BODY_DEMONYMS[victor.body] || victor.body;
+  const basePolity = (victor.ideology[0] || "").match(/Social|Comm|Collect/i) ? "Union"
+    : (victor.ideology[0] || "").match(/Market|Lib|Cap/i) ? "Commonwealth"
+    : (victor.ideology[0] || "").match(/Auth|Nat|Mil/i) ? "Dominion"
+    : "Republic";
+  let name = `${dem} ${basePolity}`;
+  if (used.has(name)) name = `Free ${dem} ${basePolity}`;
+  let k = 2;
+  while (used.has(name)) name = `${dem} ${basePolity} ${k++}`;
+
+  const sn: SolarNation = {
+    id: liegeId,
+    name,
+    body: victor.body,
+    capitalId: victor.id,
+    foundedTurn: G.turn,
+    ideology: victor.ideology[0] || "Localism",
+    culture: victor.culture[0] || "Mixed",
+  };
+  G.solarNations[liegeId] = sn;
+  victor.solarBlocName = name;
+  G.lastSolarBlocTurn = G.turn;
+  pushLog(G, `🏛 SOLAR NATION FORMED BY CONQUEST: ${name} (${victor.name} + ${conquered.name} on ${victor.body}).`, true);
+  G.turnAnnouncements.push(`${name} proclaimed after ${victor.name} conquers ${conquered.name}.`);
+  return sn;
+}

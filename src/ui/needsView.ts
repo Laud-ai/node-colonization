@@ -22,7 +22,7 @@ export const NEED_STYLE: Record<NeedState, { label: string; fill: string; stroke
 const MISSING = NEED_STYLE.missing.stroke;
 const OWNED = new Set<NeedState>(["specialty", "developed", "imported"]);
 
-export function needsTreeHtml(tree: TreeNode[], colony: { name: string; color: string; requires: string }): string {
+export function needsTreeHtml(tree: TreeNode[], colony: { name: string; color: string; requires: string; enhanced?: boolean }): string {
   const cols = new Map<number, TreeNode[]>();
   for (const t of tree) cols.set(t.depth, [...(cols.get(t.depth) || []), t]);
   const depths = [...cols.keys()].sort((a, b) => a - b);
@@ -46,21 +46,27 @@ export function needsTreeHtml(tree: TreeNode[], colony: { name: string; color: s
       const a = pos.get(d)!;
       if (a.y <= b.y) continue; // cycle edge (Stability↔Military) — skip drawing
       const hot = state.get(d) === "missing" && (OWNED.has(t.state) || t.state === "missing");
-      edges += `<path d="M${a.x + W / 2},${a.y} C${a.x + W / 2},${a.y - GY} ${b.x + W / 2},${b.y + H + GY} ${b.x + W / 2},${b.y + H}" fill="none" stroke="${hot ? MISSING : "#3a4668"}" stroke-width="${hot ? 1.6 : 1}" opacity="${hot ? 0.9 : 0.55}"/>`;
+      const reqEdge = !!colony.enhanced && (t.node === colony.requires || d === colony.requires);
+      const edgeStroke = hot ? MISSING : reqEdge ? "#facc15" : "#3a4668";
+      const edgeW = hot ? 1.8 : reqEdge ? 2.0 : 1;
+      const edgeOp = hot || reqEdge ? 0.95 : 0.55;
+      edges += `<path class="${reqEdge ? "nt-req-edge" : ""}" d="M${a.x + W / 2},${a.y} C${a.x + W / 2},${a.y - GY} ${b.x + W / 2},${b.y + H + GY} ${b.x + W / 2},${b.y + H}" fill="none" stroke="${edgeStroke}" stroke-width="${edgeW}" opacity="${edgeOp}"/>`;
     }
   }
   for (const t of tree) {
     const p = pos.get(t.node)!;
     const st = NEED_STYLE[t.state];
-    const req = t.node === colony.requires ? " ★" : "";
+    const isReq = t.node === colony.requires;
+    const req = isReq ? " ★" : "";
     const short = t.node === "Infrastructure" ? "Infrastruct." : t.node === "Terraforming" ? "Terraform" : t.node;
     const imp = t.imported > 0 && t.state !== "imported" ? "⇩" : "";
     const label = `${st.icon}${short}${t.count > 1 ? ` ×${t.count}` : ""}${imp}${req}`;
     const warn = t.short ? `<circle cx="${p.x + W - 4}" cy="${p.y + 4}" r="4.5" fill="#2A0A0C" stroke="${MISSING}" stroke-width="1.2"/><text x="${p.x + W - 4}" y="${p.y + 7}" font-size="7" font-weight="700" text-anchor="middle" fill="#FF9A9D">!</text>` : "";
-    nodes += `<g class="nt-node" data-node="${t.node}" data-state="${t.state}"><title>${esc(`${t.node} — ${st.label}${t.why ? `: ${t.why}` : ""}${t.source ? ` (${t.source})` : ""}${t.short ? " · under-covered (strain)" : ""}`)}</title>
+    const reqRing = isReq && colony.enhanced ? `<rect class="nt-req-ring" x="${p.x - 2.5}" y="${p.y - 2.5}" width="${W + 5}" height="${H + 5}" rx="7" fill="none" stroke="#facc15" stroke-width="2.4"/><rect x="${p.x + W - 22}" y="${p.y - 7}" width="22" height="10" rx="3" fill="#facc15"/><text x="${p.x + W - 11}" y="${p.y + 0.5}" font-size="7" font-weight="800" text-anchor="middle" fill="#0B0F14">REQ</text>` : "";
+    nodes += `<g class="nt-node${isReq ? " is-req" : ""}" data-node="${t.node}" data-state="${t.state}"${isReq ? ' data-requires="true"' : ""}><title>${esc(`${t.node} — ${st.label}${t.why ? `: ${t.why}` : ""}${t.source ? ` (${t.source})` : ""}${t.short ? " · under-covered (strain)" : ""}`)}</title>
       <rect x="${p.x}" y="${p.y}" width="${W}" height="${H}" rx="5" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.width}" ${st.dash ? `stroke-dasharray="${st.dash}"` : ""}/>
       <rect x="${p.x + 3}" y="${p.y + 7}" width="8" height="8" rx="2" fill="${NODE_COLORS[t.node]}" stroke="#0B0F14" stroke-width="0.8"/>
-      <text x="${p.x + 15}" y="${p.y + 15}" font-size="10" font-family="system-ui,sans-serif" font-weight="${t.state === "locked" ? 400 : 700}" fill="${st.text}">${esc(label)}</text>${warn}</g>`;
+      <text x="${p.x + 15}" y="${p.y + 15}" font-size="10" font-family="system-ui,sans-serif" font-weight="${t.state === "locked" ? 400 : 700}" fill="${st.text}">${esc(label)}</text>${reqRing}${warn}</g>`;
   }
   const order: NeedState[] = ["specialty", "developed", "imported", "missing", "expand", "locked"];
   const legend = order.map((k) => {
