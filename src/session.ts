@@ -1,3 +1,4 @@
+import { ensureOuterMoons, OUTER_MOONS } from "./outerMoons.js";
 import { ensureColonyPlacements } from "./placement.js";
 import { foreignRuler } from "./cultureDynamics.js";
 import { applyRules, ruleNum, ruleOn, type Rules } from "./rules.js";
@@ -90,6 +91,7 @@ export interface NodeSummary {
 }
 export type { TreeNode, Supplier };
 export interface ColonySnap {
+  targetMoon?: string;
   /** 0.15.0 flag design (lineage/function/ideology). */
   flag: FlagDesign;
   id: string; name: string; patron: string; body: Body; bodyMod: number;
@@ -200,6 +202,10 @@ export interface UiSnapshot {
   needsTreeVisuals: boolean;
   equalStartMode: boolean;
   atmosphereTerraforming: boolean;
+  /** 0.32.0 NASA terraforming textures & uninhabitable outer moons. */
+  terraformingTextures: boolean;
+  outerMoonTargets: boolean;
+  preferredOuterMoon: Record<string, string>;
   /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
   interBodyRoutes: InterBodyRouteSnap[];
   /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
@@ -742,7 +748,12 @@ export class GameSession {
     this.undoStack.push({ state: structuredClone(this.state), selectedId: this.selectedId });
     if (this.undoStack.length > 40) this.undoStack.shift();
   }
-  canUndo(): boolean { return this.undoStack.length > 0; }
+  setPreferredOuterMoon(body: "Jupiter" | "Saturn", moon: string): boolean {
+    if (!OUTER_MOONS[body].some((m) => m.name === moon)) return false;
+    (this.state.preferredOuterMoon ??= {})[body] = moon;
+    return true;
+  }
+    canUndo(): boolean { return this.undoStack.length > 0; }
   undo(): boolean {
     const prev = this.undoStack.pop();
     if (!prev) return false;
@@ -874,6 +885,9 @@ export class GameSession {
       needsTreeVisuals: !!G.rules && ruleOn(G, "needsTreeVisuals"),
       equalStartMode: !!G.rules && ruleOn(G, "equalStartMode"),
       atmosphereTerraforming: !!G.rules && ruleOn(G, "atmosphereTerraforming"),
+      terraformingTextures: !!G.rules && ruleOn(G, "terraformingTextures"),
+      outerMoonTargets: !!G.rules && ruleOn(G, "outerMoonTargets"),
+      preferredOuterMoon: { ...(G.preferredOuterMoon ?? {}) },
       interBodyRoutes: snapInterBodyRoutes(G, routes),
       solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),

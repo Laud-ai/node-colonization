@@ -1,3 +1,4 @@
+import { OUTER_MOONS, terraformingStage } from "../outerMoons.js";
 import { renderSolarSchematicSvg } from "./solarSchematic.js";
 import { ideologyRadarSvg } from "../ideology.js";
 import { cultureRadarSvg } from "../culture.js";
@@ -334,7 +335,32 @@ document.getElementById("splitPickers")?.addEventListener("change", (e) => {
   if (session) renderGlobes(session.snapshot());
 });
 applySplitSlots();
+let currentGlobeMode = "both";
+function renderOuterMoonBar(snap: UiSnapshot | null): void {
+  const bar = document.getElementById("outerMoonBar");
+  if (!bar) return;
+  const parent: "Jupiter" | "Saturn" | null = currentGlobeMode === "jupiter" ? "Jupiter" : currentGlobeMode === "saturn" ? "Saturn" : null;
+  if (!parent || !snap || !snap.outerMoonTargets) { bar.hidden = true; return; }
+  bar.hidden = false;
+  const pref = snap.preferredOuterMoon[parent] || OUTER_MOONS[parent][0]!.name;
+  const counts = new Map<string, number>();
+  for (const c of snap.colonies) if (c.body === parent && c.targetMoon) counts.set(c.targetMoon, (counts.get(c.targetMoon) || 0) + 1);
+  const pills = OUTER_MOONS[parent].map((m) => {
+    const cnt = counts.get(m.name) || 0;
+    const sel = m.name === pref ? " selected" : "";
+    return `<button type="button" class="moon-pill${sel}" data-outer-parent="${parent}" data-outer-moon="${m.name}" title="${m.subtitle}">${m.name} <span class="moon-niche">${m.niche.join("/")}</span> (${cnt})</button>`;
+  }).join("");
+  bar.innerHTML = `<span class="gas-giant-tag">${parent} · Gas Giant (Uninhabitable)</span><span>Target Moon:</span>${pills}`;
+}
+document.getElementById("outerMoonBar")?.addEventListener("click", (e) => {
+  const btn = (e.target as HTMLElement).closest("[data-outer-moon]") as HTMLElement | null;
+  if (!btn || !session) return;
+  const parent = btn.dataset.outerParent as "Jupiter" | "Saturn";
+  const moon = btn.dataset.outerMoon!;
+  if (session.setPreferredOuterMoon(parent, moon)) render();
+});
 function setGlobeMode(mode: string): void {
+  currentGlobeMode = mode;
   const btn = document.querySelector<HTMLElement>(`.globe-modes [data-globe-mode="${mode}"]`);
   if (!btn) return;
   document.querySelectorAll(".globe-modes [data-globe-mode]").forEach((b) => b.classList.toggle("selected", b === btn));
@@ -344,6 +370,7 @@ function setGlobeMode(mode: string): void {
   if (mode === "both") { for (const b of splitBodies) ensureGlobe(b); applySplitSlots(); }
   const sp = document.getElementById("splitPickers");
   if (sp) sp.hidden = mode !== "both";
+  renderOuterMoonBar(session ? session.snapshot() : null);
   allGlobes().forEach((g) => g.refit());
   if (session) renderGlobes(session.snapshot());
 }
@@ -502,9 +529,17 @@ function renderGlobes(snap: UiSnapshot): void {
     });
   }
   for (const b of ALL_BODIES) {
-    if (globes[b]) globes[b]!.update(by[b], snap.selectedId);
-    else { const slot = document.getElementById("globe" + b); if (slot) slot.dataset.markers = String(by[b].length); }
+    const tfVal = (snap.bodyTF as Record<string, number>)[b] || 0;
+    const stage = terraformingStage(b, tfVal, snap.terraformingTextures);
+    if (globes[b]) {
+      globes[b]!.setTerraforming(tfVal, snap.terraformingTextures);
+      globes[b]!.update(by[b], snap.selectedId);
+    } else {
+      const slot = document.getElementById("globe" + b);
+      if (slot) { slot.dataset.markers = String(by[b].length); slot.dataset.tfStage = String(stage); }
+    }
   }
+  renderOuterMoonBar(snap);
   const rt: Record<Body, GlobeRoute[]> = { Moon: [], Mars: [], Belt: [], Venus: [], Mercury: [], Jupiter: [], Saturn: [] };
   const fan = new Map<string, number>();
   const nextFan = (id: string) => { const n = fan.get(id) ?? 0; fan.set(id, n + 1); return n; };

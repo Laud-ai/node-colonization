@@ -1,3 +1,4 @@
+import { isOuterMoonParent, pickOuterMoon } from "./outerMoons.js";
 import { realisticBlocExcessPool, rollRealisticSpecialtyRequires } from "./realisticMode.js";
 import { tickGeopolitics } from "./l7.js";
 import * as crises from "./crises.js";
@@ -326,6 +327,9 @@ export function makeColony(G: GameState, cfg: {
   }
   if (ideologyVectorsOn(G)) seedColonyIdeology(G, c);
   if (cultureOn(G)) seedColonyCulture(G, c);
+  if (isOuterMoonParent(c.body) && (!G.rules || ruleOn(G, "outerMoonTargets")) && !c.targetMoon) {
+    c.targetMoon = pickOuterMoon(G, c.body, c.specialty, G.preferredOuterMoon?.[c.body]);
+  }
   return c;
 }
 

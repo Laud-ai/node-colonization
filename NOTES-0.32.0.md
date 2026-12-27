@@ -1,0 +1,5 @@
+# 0.32.0 — NASA-Accurate Textures, Progressive Terraforming & Inhabitable Outer Moons
+
+1. **NASA-accurate equirectangular textures (`public/textures/`, `src/ui/globe.ts`)**: Crisp `1024×512` NASA/JPL-derived equirectangular textures for Moon, Mars, Venus, Mercury, Jupiter, and Saturn (with automatic procedural fallback if offline).
+2. **Progressive terraforming textures (`terraformingTextures`, def `true`)**: Topography-grounded progressive terraforming stages (`0..3`) baked for Mars, Venus, and Mercury (`{mars,venus,mercury}-tf{1,2,3}.jpg`) — lowlands flood first, then green continents expand and cloud cover forms as `bodyTF` advances. Moon and airless bodies stay at stage `0`.
+3. **Uninhabitable Gas Giants & selectable outer moons (`outerMoonTargets`, def `true`)**: Jupiter and Saturn are marked `Gas Giant (Uninhabitable)`; outer-system colonies land on their 4+4 selectable top moons (Jupiter: Europa, Ganymede, Callisto, Io; Saturn: Titan, Enceladus, Rhea, Iapetus) with niche-aware AI selection and an interactive `#outerMoonBar` moon selector.

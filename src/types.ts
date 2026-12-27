@@ -154,6 +154,7 @@ export interface Colony {
   siteRock?: string;
   siteRegion?: string;
   siteBiome?: string;
+  targetMoon?: string;
   /** 0.21.0 daughter colonies: the parent colony id (lineage). */
   parentId?: string;
   /** 0.21.0 how it was founded: "pressure" | "wave" | "first" | "daughter" | "tech" … */
@@ -293,6 +294,7 @@ export interface IndependentGroupSnap {
 }
 
 export interface GameState {
+  preferredOuterMoon?: Partial<Record<"Jupiter" | "Saturn", string>>;
   turn: number;
   seed: number;
   /** v0.5.1+: always "random"; "realistic" specialty pools come later. */

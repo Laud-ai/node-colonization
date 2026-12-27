@@ -16,6 +16,11 @@ export interface RuleDef {
 }
 
 export const RULE_DEFS: RuleDef[] = [
+  // 0.32.0 NASA Textures, Progressive Terraforming & Inhabitable Outer Moons (off = exact 0.31.0)
+  { id: "terraformingTextures", label: "Progressive terraforming textures (0.32.0)", group: "UI", kind: "bool", def: true, legacy: false,
+    help: "Swaps Mars, Venus, and Mercury 3D globe textures across 4 topography-grounded stages (dry NASA -> flooded basins -> greening continents -> lush ocean world) as bodyTF advances. Moon & airless bodies remain bare. Off = 0.31.0." },
+  { id: "outerMoonTargets", label: "Uninhabitable gas giants & selectable outer moons (0.32.0)", group: "Colonization", kind: "bool", def: true, legacy: false,
+    help: "Marks Jupiter and Saturn gas giants uninhabitable and routes outer-system colonies onto their 4+4 selectable top moons (Europa, Ganymede, Callisto, Io; Titan, Enceladus, Rhea, Iapetus). Off = 0.31.0." },
   // 0.31.0 Tier 1 Quick Fixes & Rules Polish (all off = exact 0.30.0 behaviour)
   { id: "atmosphereTerraforming", label: "Atmosphere-only terraforming (0.31.0)", group: "Core", kind: "bool", def: true, legacy: false,
     help: "Restricts terraforming to Mars, Venus, and Mercury (bodies large enough to hold an atmosphere). Airless bodies (Moon, Belt, outer icy moons) raise living standards purely through colony development. Off = 0.30.0 (Moon terraformable)." },

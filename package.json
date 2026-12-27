@@ -1,9 +1,9 @@
 {
   "name": "node-colonization-l0",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "type": "module",
-  "description": "Solar Logistics — L0–L7 + 7-body 3D globes, Schematic Solar Map, Smart Placement, Realistic Mode & Tier 1 Polish (0.31.0)",
+  "description": "Solar Logistics — L0–L7 + NASA 3D Globes, Progressive Terraforming & Inhabitable Outer Moons (0.32.0)",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5174",
     "build": "tsc --noEmit && vite build",

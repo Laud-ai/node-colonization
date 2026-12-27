@@ -1,3 +1,4 @@
+import { terraformingStage, texturePathForBody } from "../outerMoons.js";
 /**
  * 0.13.0 — 3D Moon / Mars globes as the live solar-side view.
  * Rendering approach + HUD glyphs reused from the Sep 1 Moon Globe (fully lit
@@ -44,7 +45,18 @@ const HUD_CANVAS = 128;
 /** Game view is smaller on screen than the Sep 1 globe; enlarge glyphs a bit. */
 const MARKER_SCALE = 1.5;
 const OUT = new THREE.Vector3(0, 0, 1);
-const TEXTURES: Partial<Record<GlobeBody, string>> = { Moon: moonUrl, Mars: marsUrl };
+function publicTextureUrl(rel: string): string {
+  const base = typeof window !== "undefined" && window.location.pathname.includes("/versions/") ? "../../" : "./";
+  return base + rel;
+}
+const TEXTURES: Partial<Record<GlobeBody, string>> = {
+  Moon: publicTextureUrl("textures/moon.jpg"),
+  Mars: publicTextureUrl("textures/mars.jpg"),
+  Venus: publicTextureUrl("textures/venus.jpg"),
+  Mercury: publicTextureUrl("textures/mercury.jpg"),
+  Jupiter: publicTextureUrl("textures/jupiter.jpg"),
+  Saturn: publicTextureUrl("textures/saturn.jpg"),
+};
 const BASE_COLORS: Record<GlobeBody, number> = {
   Moon: 0x8a8a8a, Mars: 0x8a4a32, Belt: 0x6f6a62,
   Venus: 0xd4a44a, Mercury: 0x7b7874, Jupiter: 0xc89a6a, Saturn: 0xdcc58d,
@@ -182,6 +194,8 @@ export class GlobeView {
   private hoverId: string | null = null;
   private down = { x: 0, y: 0 };
   private textureRequested = false;
+  private tfStage: 0 | 1 | 2 | 3 = 0;
+  private tfTexCache = new Map<number, THREE.Texture>();
   /** Until the player drags/zooms, keep the camera aimed at the colonies. */
   private userMoved = false;
 
@@ -274,13 +288,17 @@ export class GlobeView {
       this.el.dataset.texture = "loaded";
       return;
     }
-    new THREE.TextureLoader().load(texUrl, (t) => {
+    const stageRel = texturePathForBody(this.body, this.tfStage);
+    const activeUrl = stageRel ? publicTextureUrl(stageRel) : texUrl;
+    this.el.dataset.tfStage = String(this.tfStage);
+    new THREE.TextureLoader().load(activeUrl, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this.tfTexCache.set(this.tfStage, t);
       const mat = this.sphere.material as THREE.MeshBasicMaterial;
       mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
       this.el.dataset.texture = "loaded";
-    }, undefined, () => { this.el.dataset.texture = "failed"; });
+    }, undefined, () => { const t = makeProceduralPlanetTexture(this.body); const mat = this.sphere.material as THREE.MeshBasicMaterial; mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true; this.el.dataset.texture = "fallback"; });
   }
 
   // --- 0.20.0 asteroid belt (ring of named rocks; Ceres + Vesta textured, the rest procedural) ---
@@ -540,7 +558,33 @@ export class GlobeView {
   }
   private lastMarkers: GlobeMarker[] = [];
 
-  update(markers: GlobeMarker[], selectedId: string | null): void {
+  /** 0.32.0: Live-switch progressive terraforming texture (stages 0..3) on Mars, Venus, Mercury. */
+  setTerraforming(tfLevel: number, enabled: boolean): void {
+    const next = terraformingStage(this.body, tfLevel, enabled);
+    this.el.dataset.tfStage = String(next);
+    if (next === this.tfStage || this.body === "Belt") return;
+    this.tfStage = next;
+    if (!this.textureRequested) return;
+    const cached = this.tfTexCache.get(next);
+    if (cached) {
+      const mat = this.sphere.material as THREE.MeshBasicMaterial;
+      mat.map = cached; mat.color.set(0xffffff); mat.needsUpdate = true;
+      return;
+    }
+    const rel = texturePathForBody(this.body, next);
+    if (!rel) return;
+    new THREE.TextureLoader().load(publicTextureUrl(rel), (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this.tfTexCache.set(next, t);
+      if (this.tfStage === next) {
+        const mat = this.sphere.material as THREE.MeshBasicMaterial;
+        mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
+      }
+    });
+  }
+
+    update(markers: GlobeMarker[], selectedId: string | null): void {
     this.lastMarkers = markers;
     this.selectedId = selectedId;
     const live = new Set(markers.map((m) => m.id));

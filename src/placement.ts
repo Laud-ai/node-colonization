@@ -248,7 +248,8 @@ export function computeSmartPlacement(G: GameState, c: Colony, placed: Colony[])
     }
 
     // Score components
-    const bioScore = biomeAffinityScore(c.specialty, reg.tags);
+    const moonBonus = c.targetMoon && reg.region.toLowerCase().includes(c.targetMoon.toLowerCase()) ? 8.0 : 0;
+        const bioScore = biomeAffinityScore(c.specialty, reg.tags);
     const roomScore = roomMode ? (peers.length ? 5.2 * Math.min(1, minD / 90) : 0) : 0;
     const rivalScore = hasRival
       ? (minRivalD < 32 ? -2.2 * (1 - minRivalD / 32) : (roomMode ? 2.0 : 1.8) * Math.min(1, minRivalD / 80))
@@ -257,7 +258,7 @@ export function computeSmartPlacement(G: GameState, c: Colony, placed: Colony[])
       ? (minNomadD < 70 ? -5.0 * (1 - minNomadD / 70) : 3.4 * Math.min(1, minNomadD / 130))
       : 0;
     const jitter = unit(G.seed, c.body, c.id, k, "sjit") * 0.15;
-    const total = roomScore + bioScore + bestFriendBonus + rivalScore + nomadScore + jitter;
+    const total = moonBonus + roomScore + bioScore + bestFriendBonus + rivalScore + nomadScore + jitter;
 
     if (minD >= hardSep) {
       if (!bestStrict || total > bestStrict.score) bestStrict = { site, score: total };
