@@ -336,28 +336,39 @@ document.getElementById("splitPickers")?.addEventListener("change", (e) => {
 });
 applySplitSlots();
 let currentGlobeMode = "both";
+const focusedOuterMoon: Record<"Jupiter" | "Saturn", string | null> = { Jupiter: null, Saturn: null };
 function renderOuterMoonBar(snap: UiSnapshot | null): void {
   const bar = document.getElementById("outerMoonBar");
   if (!bar) return;
   const parent: "Jupiter" | "Saturn" | null = currentGlobeMode === "jupiter" ? "Jupiter" : currentGlobeMode === "saturn" ? "Saturn" : null;
   if (!parent || !snap || !snap.outerMoonTargets) { bar.hidden = true; return; }
   bar.hidden = false;
-  const pref = snap.preferredOuterMoon[parent] || OUTER_MOONS[parent][0]!.name;
+  const focused = focusedOuterMoon[parent];
   const counts = new Map<string, number>();
   for (const c of snap.colonies) if (c.body === parent && c.targetMoon) counts.set(c.targetMoon, (counts.get(c.targetMoon) || 0) + 1);
+  const overviewPill = `<button type="button" class="moon-pill${!focused ? " selected" : ""}" data-outer-parent="${parent}" data-outer-moon="__overview__" title="Gas Giant system overview">Overview</button>`;
   const pills = OUTER_MOONS[parent].map((m) => {
     const cnt = counts.get(m.name) || 0;
-    const sel = m.name === pref ? " selected" : "";
+    const sel = focused === m.name ? " selected" : "";
     return `<button type="button" class="moon-pill${sel}" data-outer-parent="${parent}" data-outer-moon="${m.name}" title="${m.subtitle}">${m.name} <span class="moon-niche">${m.niche.join("/")}</span> (${cnt})</button>`;
   }).join("");
-  bar.innerHTML = `<span class="gas-giant-tag">${parent} · Gas Giant (Uninhabitable)</span><span>Target Moon:</span>${pills}`;
+  const tag = focused ? `${focused} · Moon of ${parent}` : `${parent} · Gas Giant (Uninhabitable)`;
+  bar.innerHTML = `<span class="gas-giant-tag">${tag}</span>${overviewPill}${pills}`;
+  if (globes?.[parent]) globes[parent]!.setFocusedMoon(focused);
 }
 document.getElementById("outerMoonBar")?.addEventListener("click", (e) => {
   const btn = (e.target as HTMLElement).closest("[data-outer-moon]") as HTMLElement | null;
   if (!btn || !session) return;
   const parent = btn.dataset.outerParent as "Jupiter" | "Saturn";
   const moon = btn.dataset.outerMoon!;
-  if (session.setPreferredOuterMoon(parent, moon)) render();
+  if (moon === "__overview__") {
+    focusedOuterMoon[parent] = null;
+  } else {
+    focusedOuterMoon[parent] = moon;
+    session.setPreferredOuterMoon(parent, moon);
+  }
+  if (globes?.[parent]) globes[parent]!.setFocusedMoon(focusedOuterMoon[parent]);
+  render();
 });
 function setGlobeMode(mode: string): void {
   currentGlobeMode = mode;

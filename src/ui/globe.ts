@@ -1,4 +1,4 @@
-import { terraformingStage, texturePathForBody } from "../outerMoons.js";
+import { moonTexturePath, terraformingStage, texturePathForBody } from "../outerMoons.js";
 /**
  * 0.13.0 — 3D Moon / Mars globes as the live solar-side view.
  * Rendering approach + HUD glyphs reused from the Sep 1 Moon Globe (fully lit
@@ -196,6 +196,9 @@ export class GlobeView {
   private textureRequested = false;
   private tfStage: 0 | 1 | 2 | 3 = 0;
   private tfTexCache = new Map<number, THREE.Texture>();
+  private moonTexCache = new Map<string, THREE.Texture>();
+  private focusedMoon: string | null = null;
+  private ringMesh: THREE.Mesh | null = null;
   /** Until the player drags/zooms, keep the camera aimed at the colonies. */
   private userMoved = false;
 
@@ -241,6 +244,7 @@ export class GlobeView {
         const ringGeo = new THREE.RingGeometry(1.32, 2.05, 72);
         const ringMat = new THREE.MeshBasicMaterial({ color: 0xdcc796, side: THREE.DoubleSide, transparent: true, opacity: 0.42, depthWrite: false });
         const ring = new THREE.Mesh(ringGeo, ringMat);
+      this.ringMesh = ring;
         ring.rotation.x = Math.PI / 2 - 0.32;
         this.group.add(ring);
       }
@@ -579,6 +583,39 @@ export class GlobeView {
       this.tfTexCache.set(next, t);
       if (this.tfStage === next) {
         const mat = this.sphere.material as THREE.MeshBasicMaterial;
+        mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
+      }
+    });
+  }
+
+    /** 0.34.0: Swap Jupiter/Saturn 3D globe directly to an individual NASA-textured moon (or null for Gas Giant overview). */
+  setFocusedMoon(moon: string | null): void {
+    if (this.body !== "Jupiter" && this.body !== "Saturn") return;
+    if (moon === this.focusedMoon) return;
+    this.focusedMoon = moon;
+    if (moon) this.el.dataset.focusedMoon = moon;
+    else delete this.el.dataset.focusedMoon;
+    if (this.ringMesh) this.ringMesh.visible = !moon;
+    if (!this.textureRequested) return;
+    const mat = this.sphere.material as THREE.MeshBasicMaterial;
+    if (!moon) {
+      const baseTex = this.tfTexCache.get(0);
+      if (baseTex) { mat.map = baseTex; mat.color.set(0xffffff); mat.needsUpdate = true; }
+      return;
+    }
+    const cached = this.moonTexCache.get(moon);
+    if (cached) { mat.map = cached; mat.color.set(0xffffff); mat.needsUpdate = true; return; }
+    const url = publicTextureUrl(moonTexturePath(moon));
+    new THREE.TextureLoader().load(url, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+      this.moonTexCache.set(moon, t);
+      if (this.focusedMoon === moon) {
+        mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
+      }
+    }, undefined, () => {
+      const t = makeProceduralPlanetTexture(this.body);
+      if (this.focusedMoon === moon) {
         mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true;
       }
     });

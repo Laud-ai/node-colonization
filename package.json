@@ -1,9 +1,9 @@
 {
   "name": "node-colonization-l0",
-  "version": "0.33.0",
+  "version": "0.34.0",
   "private": true,
   "type": "module",
-  "description": "Solar Logistics — L0–L7 + Unique History Randomizer & 50/50 Needs/Body Specialization Rebalance (0.33.0)",
+  "description": "Solar Logistics — L0–L7 + Individual NASA Moon Globes, 30% Ocean Terraforming & Full-System Balance (0.34.0)",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5174",
     "build": "tsc --noEmit && vite build",

@@ -16,6 +16,11 @@ export interface RuleDef {
 }
 
 export const RULE_DEFS: RuleDef[] = [
+  // 0.34.0 Live-Playtest Fixes: Outer Reach & Inner Body Balance (off = exact 0.33.0)
+  { id: "outerReachRebalance", label: "Outer system reach rebalance (Jupiter/Saturn, 0.34.0)", group: "Colonization", kind: "bool", def: true, legacy: false,
+    help: "Tunes Jupiter (Thrust >= 1 from Mars/Belt) and Saturn (Thrust >= 2 from Belt/Jupiter) reach and founding priority so outer-system moons are reliably colonized by T140. Off = 0.33.0." },
+  { id: "innerBodyBalance", label: "Inner body balance (Moon vs Mars/Venus/Mercury, 0.34.0)", group: "Core", kind: "bool", def: true, legacy: false,
+    help: "Tones down Moon late-game snowballing and grants planetary frontier development bonuses to Mars, Venus, and Mercury so full planets rival or surpass Moon in level and RP. Off = 0.33.0." },
   // 0.33.0 Unique History Randomizer & 50/50 Needs/Body Specialization Rebalance (off = exact 0.32.0)
   { id: "rulesRandomizer", label: "Unique History (seeded rules randomizer, 0.33.0)", group: "Core", kind: "bool", def: false, legacy: false,
     help: "Deterministically rolls a coherent 6-lever Universe Profile from the game seed (Earth loyalty vs breakaway, nomad threat, ideology drift, trade friction, colonial revival, frontier harshness) so each seed plays out a genuinely different history. Off = 0.32.0." },

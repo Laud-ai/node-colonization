@@ -124,3 +124,8 @@ export function ensureOuterMoons(G: GameState): void {
 export function colonyLocationLabel(c: Pick<Colony, "body" | "targetMoon">): string {
   return c.targetMoon ? `${c.targetMoon} (${c.body})` : c.body;
 }
+
+/** Relative URL under public/textures/ for an individual Jupiter/Saturn moon globe (0.34.0). */
+export function moonTexturePath(moonName: string): string {
+  return `textures/${moonName.toLowerCase()}.jpg`;
+}

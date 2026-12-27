@@ -9,7 +9,7 @@ import { dominantHeritage } from "../src/culture.js";
 import { buildLineage } from "../src/lineage.js";
 import type { GameState } from "../src/types.js";
 
-const OFF = { cultureAssimilation: false, cultureCreole: false, cultureDialect: false, cultureRevival: false, cultureIdeologyLink: false };
+const OFF = { cultureAssimilation: false, cultureCreole: false, cultureDialect: false, cultureRevival: false, innerBodyBalance: false, outerReachRebalance: false, cultureIdeologyLink: false };
 function game(rules: Record<string, number | boolean> = {}): GameState {
   const G = createGame(11, mulberry32(11));
   applyRules(G, rules);

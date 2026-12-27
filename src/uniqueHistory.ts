@@ -1,4 +1,4 @@
-import { DEPS, NODES, extras, stackedDepNeeds, strainOf } from "./nodes.js";
+import { DEPS, NODES, colonyLevel, extras, stackedDepNeeds, strainOf } from "./nodes.js";
 /**
  * 0.33.0 — Seeded Rules Randomizer ("Unique History" mode, rule `rulesRandomizer`)
  * + Scientifically grounded Needs & Body Specialization Rebalance (`balancedStrainRebalance`).
@@ -223,8 +223,20 @@ export function pickBalancedRequires(G: GameState, c: Colony, got: NodeType, rng
  * genuinely faces strain and trade dependency.
  */
 export function stabilizeOnDevelop(G: GameState, c: Colony): void {
-  if (!G.rules || !ruleOn(G, "balancedStrainRebalance") || G.turn <= 1) return;
+  if (!G.rules || G.turn <= 1) return;
+  const innerBal = ruleOn(G, "innerBodyBalance");
+  // 0.34.0 innerBodyBalance: planetary frontier yield bonus on Mars, Venus, Mercury (and outer moons)
+  if (innerBal && (c.body === "Mars" || c.body === "Venus" || c.body === "Mercury" || c.body === "Jupiter" || c.body === "Saturn") && colonyLevel(c) < 65) {
+    const spec = BODY_SPECIALIZATION_BONUSES[c.body];
+    if (spec) {
+      c.developed[spec.primary] = (c.developed[spec.primary] || 0) + 1;
+      c.developed[spec.support] = (c.developed[spec.support] || 0) + 1;
+      if (c.body === "Mercury") c.developed.Energy = (c.developed.Energy || 0) + 1;
+    }
+  }
+  if (!ruleOn(G, "balancedStrainRebalance")) return;
   if (!isBalancedStableColony(G, c)) return;
+  // 0.34.0 innerBodyBalance: Moon stable-cohort still closes shortfalls cleanly without runaway planetary bonus
   // Iteratively cover local dependency shortfalls (max 3 passes to settle transitive deps cleanly)
   for (let pass = 0; pass < 3; pass++) {
     const need = stackedDepNeeds(c);

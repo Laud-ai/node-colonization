@@ -445,8 +445,9 @@ export function foundingBodyFor(
     const jup = bodyColonyCount(G, "Jupiter");
     const sat = bodyColonyCount(G, "Saturn");
     const merc = bodyColonyCount(G, "Mercury");
-    if (canFoundOnBody(G, patron, "Saturn", socialAffinity, liegeId) && bodyHasRoom(G, "Saturn") && sat < Math.max(2, jup)) return "Saturn";
-    if (canFoundOnBody(G, patron, "Jupiter", socialAffinity, liegeId) && bodyHasRoom(G, "Jupiter") && jup < Math.max(3, belt)) return "Jupiter";
+    const outerReb = ruleOn(G, "outerReachRebalance");
+    if (canFoundOnBody(G, patron, "Saturn", socialAffinity, liegeId) && bodyHasRoom(G, "Saturn") && sat < (outerReb ? Math.max(4, jup + 1) : Math.max(2, jup))) return "Saturn";
+    if ((!outerReb || belt >= 1 || mars >= 3) && canFoundOnBody(G, patron, "Jupiter", socialAffinity, liegeId) && bodyHasRoom(G, "Jupiter") && jup < (outerReb ? Math.max(6, belt + 2) : Math.max(3, belt))) return "Jupiter";
     if (canFoundOnBody(G, patron, "Mercury", socialAffinity, liegeId) && bodyHasRoom(G, "Mercury") && merc < Math.max(2, Math.floor(venus / 2))) return "Mercury";
     if (canFoundOnBody(G, patron, "Venus", socialAffinity, liegeId) && bodyHasRoom(G, "Venus") && venus < Math.max(2, Math.floor(mars * 0.7))) return "Venus";
   }
@@ -505,6 +506,18 @@ export function canFoundOnBody(
   const spec = bodySpecOf(body);
   if (!spec || !spec.extended) return false;
   if (!G.rules || !ruleOn(G, "moreBodies")) return false;
+  if (ruleOn(G, "outerReachRebalance")) {
+    if (body === "Jupiter") {
+      const hasStage = G.colonies.some((c) => !c.nomad && (c.body === "Belt" || c.body === "Mars") && isFriendlyColony(G, c, patron, liegeId) && (c.body === "Belt" || Object.values(c.developed).reduce((a, b) => a + b, 0) >= 6));
+      if (hasStage) return true;
+      return nationThrustReachFor(G, patron, body, liegeId) >= 1;
+    }
+    if (body === "Saturn") {
+      const hasStage = G.colonies.some((c) => !c.nomad && (c.body === "Jupiter" || c.body === "Belt") && isFriendlyColony(G, c, patron, liegeId) && (c.body === "Jupiter" || Object.values(c.developed).reduce((a, b) => a + b, 0) >= 8));
+      if (hasStage) return true;
+      return nationThrustReachFor(G, patron, body, liegeId) >= 2;
+    }
+  }
   return nationThrustReachFor(G, patron, body, liegeId) >= spec.thrustTier;
 }
 

@@ -1,6 +1,13 @@
 {
-  "live": "0.33.0",
+  "live": "0.34.0",
   "versions": [
+    {
+      "version": "0.34.0",
+      "summary": "Individual NASA Moon Globes, 30% Water Terraforming & Full-System Balance",
+      "available": true,
+      "date": "2026-12-27",
+      "path": "versions/0.34.0/index.html"
+    },
     {
       "version": "0.33.0",
       "summary": "Unique History Randomizer & Needs/Body Specialization Rebalance",
