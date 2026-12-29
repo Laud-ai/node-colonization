@@ -18,7 +18,7 @@ export interface RuleDef {
 export const RULE_DEFS: RuleDef[] = [
   // 0.35.0 Nomad Hordes (off = exact 0.34.0 parity, including RNG stream)
   { id: "nomadHordes", label: "Nomad Hordes (hidden frontier threats, 0.35.0)", group: "Crises & Relays", kind: "bool", def: true, legacy: false,
-    help: "Nomad bands gather quietly in empty uncolonised regions of a body. Most raid lightly or disperse, while a minority grow into foreign extremist Major Hordes that strike weakened colonies, fracture empires, found Solar Nations, and trigger a capped migrant domino effect. Off = 0.34.0." },
+    help: "Nomad bands gather quietly in empty uncolonised regions of a body. Most raid lightly or disperse, while a minority grow into foreign extremist Major Hordes that strike weakened colonies and can take one and found a Solar Nation. Off = 0.34.0." },
   // 0.34.0 Live-Playtest Fixes: Outer Reach & Inner Body Balance (off = exact 0.33.0)
   { id: "outerReachRebalance", label: "Outer system reach rebalance (Jupiter/Saturn, 0.34.0)", group: "Colonization", kind: "bool", def: true, legacy: false,
     help: "Tunes Jupiter (Thrust >= 1 from Mars/Belt) and Saturn (Thrust >= 2 from Belt/Jupiter) reach and founding priority so outer-system moons are reliably colonized by T140. Off = 0.33.0." },
