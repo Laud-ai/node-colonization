@@ -294,7 +294,29 @@ export interface IndependentGroupSnap {
   solarBlocName?: string;
 }
 
+export interface NomadHorde {
+  id: string;
+  body: Body;
+  lat: number;
+  lon: number;
+  region: string;
+  state: "hidden" | "rumour" | "stirring" | "major" | "dispersed";
+  strength: number;
+  formedTurn: number;
+  lastRaidTurn: number;
+  dominoDepth: number;
+  majorPotential: boolean;
+  name: string;
+  culture: string;
+  ideology: string;
+  ideologyVec: number[];
+  color: string;
+}
+
 export interface GameState {
+  hordes?: NomadHorde[];
+  hordeDominoCount?: number;
+  hordeStats?: { formed: number; harmless: number; major: number; conquered: number; nationsFounded: number; repelled: number };
   worldProfile?: WorldProfile;
   preferredOuterMoon?: Partial<Record<"Jupiter" | "Saturn", string>>;
   turn: number;

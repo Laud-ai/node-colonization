@@ -1071,3 +1071,8 @@ th {
 .mode-toggle button[data-unique-history].selected { background: #311042; border-color: #c084fc; color: #f3e8ff; }
 .world-profile-badge { padding: 2px 7px; border-radius: 5px; background: #2e1065; border: 1px solid #a855f7; color: #e9d5ff; font-size: 11px; font-weight: 600; max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-profile-badge[hidden] { display: none; }
+
+/* 0.35.0 Nomad Horde threat badge */
+.horde-badge { padding: 2px 7px; border-radius: 5px; background: #450a0a; border: 1px solid #ef4444; color: #fecaca; font-size: 11px; font-weight: 700; }
+.horde-badge.is-major { background: #7f1d1d; border-color: #fde047; color: #fef08a; }
+.horde-badge[hidden] { display: none; }

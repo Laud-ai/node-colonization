@@ -1,3 +1,4 @@
+import { tickNomadHordes } from "./nomadHordes.js";
 import { applyBodySpecializationRebalance, pickBalancedRequires, stabilizeOnDevelop } from "./uniqueHistory.js";
 import { isOuterMoonParent, pickOuterMoon } from "./outerMoons.js";
 import { realisticBlocExcessPool, rollRealisticSpecialtyRequires } from "./realisticMode.js";
@@ -1905,7 +1906,8 @@ export function cleanup(G: GameState, _rng?: Rng): void {
   returnIdleBorrowedLines(G);
   crises.sweepCrises(G);
   beltMilestones(G);
-  endTurnEvents(G); // 0.21.0 event record + relation snapshot (no RNG)
+  tickNomadHordes(G);
+    endTurnEvents(G); // 0.21.0 event record + relation snapshot (no RNG)
   for (const c of G.colonies) {
     c.acted = false;
     c.lendAttemptsThisTurn = 0;

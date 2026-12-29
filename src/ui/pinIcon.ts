@@ -25,6 +25,8 @@ export interface PinStyle {
   hoarder?: boolean;
   /** 0.31.0 (rule colonyIconFix): render Independent pin with its deterministic non-white nation color. */
   useNationColorForIndep?: boolean;
+  /** 0.35.0: visible Nomad Horde threat marker ("stirring" | "major"). */
+  horde?: "stirring" | "major";
 }
 
 /** Short specialty codes for the badge (legend in the Rules tab / tooltip). */
@@ -74,7 +76,29 @@ export function drawPinHead(ctx: CanvasRenderingContext2D, size: number, p: PinS
   const R = size * 0.27; // head radius
   ctx.clearRect(0, 0, size, size);
   ctx.save();
-  const fill = p.independent && !p.useNationColorForIndep ? "#ffffff" : p.color;
+  if (p.horde) {
+    // Stark crimson/obsidian diamond threat marker for stirring/major Nomad Hordes
+    const r = p.horde === "major" ? R * 1.25 : R * 1.05;
+    ctx.beginPath();
+    ctx.moveTo(c, c - r);
+    ctx.lineTo(c + r, c);
+    ctx.lineTo(c, c + r);
+    ctx.lineTo(c - r, c);
+    ctx.closePath();
+    ctx.fillStyle = p.horde === "major" ? "#dc2626" : "#991b1b";
+    ctx.fill();
+    ctx.lineWidth = size * 0.06;
+    ctx.strokeStyle = p.horde === "major" ? "#fde047" : "#fca5a5";
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = `800 ${Math.round(size * 0.28)}px system-ui,sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(p.horde === "major" ? "🔥" : "☠", c, c + size * 0.01);
+    ctx.restore();
+    return;
+  }
+    const fill = p.independent && !p.useNationColorForIndep ? "#ffffff" : p.color;
   const outline = p.independent ? (p.useNationColorForIndep ? "#f8fafc" : "#000000") : haloFor(p.color);
 
   // Fervor ring: 3 segments clockwise from 12 o'clock; lit count + colour (0.15.1 non-colour cue)

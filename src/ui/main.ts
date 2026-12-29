@@ -547,7 +547,42 @@ function renderGlobes(snap: UiSnapshot): void {
       ],
     });
   }
-  for (const b of ALL_BODIES) {
+  for (const h of snap.hordes ?? []) {
+    by[h.body].push({
+      id: h.id,
+      lat: h.lat,
+      lon: h.lon,
+      level: h.strength,
+      color: h.color,
+      independent: true,
+      fervor: null,
+      specialty: "Military",
+      alert: h.state === "major",
+      war: h.state === "major",
+      fresh: false,
+      horde: h.state,
+      info: [
+        `${h.state === "major" ? "🔥 MAJOR HORDE" : "☠ HORDE STIRRING"}: ${h.name}`,
+        `Culture: ${h.culture} · Ideology: ${h.ideology}`,
+        `Region: ${h.region} · Strength: ${h.strength}`,
+      ],
+    });
+  }
+  const hBadge = document.getElementById("hordeBadge");
+  if (hBadge) {
+    const active = snap.hordes ?? [];
+    hBadge.hidden = active.length === 0;
+    if (active.length) {
+      const maj = active.filter((x) => x.state === "major");
+      const top = maj[0] || active[0]!;
+      hBadge.textContent = maj.length
+        ? `🔥 HORDE: ${top.name} (${top.body})`
+        : `☠ STIRRING: ${top.name} (${top.body})`;
+      hBadge.classList.toggle("is-major", maj.length > 0);
+      hBadge.title = active.map((x) => `${x.name} (${x.body}, ${x.state}, str ${x.strength})`).join(" | ");
+    }
+  }
+    for (const b of ALL_BODIES) {
     const tfVal = (snap.bodyTF as Record<string, number>)[b] || 0;
     const stage = terraformingStage(b, tfVal, snap.terraformingTextures);
     if (globes[b]) {

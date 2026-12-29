@@ -167,6 +167,12 @@ export interface SolarNationBodyEntry {
   color: string;
   count: number;
 }
+export interface HordeSnap {
+  id: string; body: Body; lat: number; lon: number; region: string;
+  state: "stirring" | "major"; strength: number;
+  name: string; culture: string; ideology: string; color: string;
+}
+
 export interface UiSnapshot {
   turn: number; seed: number; phase: string; actingId: string | null; actingName: string | null;
   selectedId: string | null; canFound: boolean; foundingTaxHint: string | null;
@@ -211,6 +217,9 @@ export interface UiSnapshot {
   rulesRandomizer: boolean;
   balancedStrainRebalance: boolean;
   worldProfile: WorldProfile | null;
+  /** 0.35.0 visible Nomad Hordes (stirring & major only; hidden/rumour stay secret). */
+  nomadHordes: boolean;
+  hordes: HordeSnap[];
   /** 0.28.0 aggregated inter-body logistics/trade arcs for Schematic Solar Map. */
   interBodyRoutes: InterBodyRouteSnap[];
   /** 0.28.0 Solar Nations grouped by body for Schematic Solar Map halos. */
@@ -901,6 +910,10 @@ export class GameSession {
       rulesRandomizer: !!G.rules && ruleOn(G, "rulesRandomizer"),
       balancedStrainRebalance: !!G.rules && ruleOn(G, "balancedStrainRebalance"),
       worldProfile: G.worldProfile ?? null,
+      nomadHordes: !!G.rules && ruleOn(G, "nomadHordes"),
+      hordes: (G.hordes ?? [])
+        .filter((h): h is typeof h & { state: "stirring" | "major" } => h.state === "stirring" || h.state === "major")
+        .map((h) => ({ id: h.id, body: h.body, lat: h.lat, lon: h.lon, region: h.region, state: h.state, strength: Math.round(h.strength), name: h.name, culture: h.culture, ideology: h.ideology, color: h.color })),
       interBodyRoutes: snapInterBodyRoutes(G, routes),
       solarNationBodies: snapSolarNationBodies(G),
       lineageView: !!G.rules && ruleOn(G, "lineageView"), clusterGraph: !!G.rules && ruleOn(G, "clusterGraph"),

@@ -23,6 +23,7 @@ export type GlobeBody = Body;
 export type MarkerStyle = "pin" | "glyph";
 export interface GlobeMarker {
   useNationColorForIndep?: boolean;
+  horde?: "stirring" | "major";
   id: string; lat: number; lon: number; level: number; color: string;
   /** Plain-text tooltip lines (first = title). */
   info: string[];
@@ -719,7 +720,7 @@ export class GlobeView {
     foot.quaternion.setFromUnitVectors(OUT, n);
     const tex = this.canvasTex(PIN_HEAD_PX, (ctx) => drawPinHead(ctx, PIN_HEAD_PX, {
       level: m.level, color: m.color, independent: m.independent, fervor: m.fervor,
-      specialty: m.specialty, selected: sel, war: m.war, fresh: m.fresh, o2Crisis: m.o2Crisis, camp: m.camp, hoarder: m.hoarder, useNationColorForIndep: m.useNationColorForIndep,
+      specialty: m.specialty, selected: sel, war: m.war, fresh: m.fresh, o2Crisis: m.o2Crisis, camp: m.camp, hoarder: m.hoarder, useNationColorForIndep: m.useNationColorForIndep, horde: m.horde,
     }));
     const headMat = new THREE.SpriteMaterial({ map: tex, sizeAttenuation: false, depthWrite: false, depthTest: false, transparent: true });
     const head = new THREE.Sprite(headMat);
